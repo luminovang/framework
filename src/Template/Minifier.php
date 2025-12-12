@@ -21,6 +21,8 @@ use Luminova\Exceptions\{JsonException, RuntimeException};
  * Provides HTML and JSON content minification with optional handling for code blocks.
  * Supports adding copy, run, and AI buttons for code snippets in HTML.
  *
+ * @phpstan-import-type PreserveTags from \Luminova\Interface\ContentResponseInterface
+ *
  * @package Luminova\Template
  */
 final class Minifier
@@ -115,7 +117,7 @@ final class Minifier
      * - `math`
      *
      * @param bool $isHtml Whether to treat content as HTML-specific minification rules.
-     * @param string[]|null $preserveHtmlTags HTML tags to preserve from minification.
+     * @param PreserveTags|null $preserveHtmlTags HTML tags to preserve from minification.
      */
     public function __construct(
         private bool $isHtml = true,
@@ -409,7 +411,7 @@ final class Minifier
      * code blocks with interactive actions.
      *
      * @param string $content The HTML content to minify.
-     * @param string[]|null $preserves Tag names to preserve during minification.
+     * @param PreserveTags|null $preserves Tag names to preserve during minification.
      * @param array<string, mixed> $buttons Code block actions to enable.
      *
      * @return string The minified HTML content with preserved blocks restored.

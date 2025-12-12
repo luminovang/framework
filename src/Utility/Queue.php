@@ -353,10 +353,12 @@ final class Queue implements Countable
 
     /**
      * Get executed job result.
+     * 
+     * This method returns an array, string representing task result or null.
      *
-     * @return array|string Return array of job result or string in a new line representing the result.
+     * @return mixed Return the job result or string in a new line representing the result.
      */
-    public function getResult(): array|string
+    public function getResult(): mixed
     {
         return $this->result;
     }
@@ -814,7 +816,10 @@ final class Queue implements Countable
             }
         }
 
-        if($this->callback !== null && is_callable($this->callback)){
+        if(
+            $this->callback !== null 
+            && is_callable($this->callback)
+        ){
             ($this->callback)($result, $this->result, $this);
         }
 

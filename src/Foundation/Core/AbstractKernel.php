@@ -26,9 +26,9 @@ use Luminova\Http\Client\Novio;
 use Luminova\Logger\NovaLogger;
 use Luminova\Base\AbstractCache;
 use \Psr\Http\Client\ClientInterface;
-use Luminova\Email\Clients\NovaMailer;
 use Luminova\Exceptions\ClassException;
 use Luminova\Exceptions\RuntimeException;
+use Luminova\Components\Email\Clients\NovaMailer;
 use Luminova\Foundation\Core\AbstractApplication;
 use Luminova\Interface\ClientInterface as HttpClientInterface;
 use Luminova\Interface\{MailerInterface, RouterInterface, SessionInterface};
@@ -56,7 +56,7 @@ use Luminova\Interface\{MailerInterface, RouterInterface, SessionInterface};
  * > **Note:**
  * > This should be extended once as `app/Kernel.php`.
  * 
- * @phpstan-type CoreServices
+ * @phpstan-type KernelDefaultServices
  *     'http.client'|
  *     'logger'|
  *     'mailer'|
@@ -79,7 +79,7 @@ use Luminova\Interface\{MailerInterface, RouterInterface, SessionInterface};
  *     class-string<Redis>|
  *     class-string<AbstractCache>
  * 
- * @phpstan-type ServiceResult
+ * @phpstan-type KernelServiceResult
  *     object|
  *     array|
  *     string|
@@ -232,11 +232,11 @@ abstract class AbstractKernel
      *
      * @template T of object
      *
-     * @param string $service The service identifier, class name, or interface name.
+     * @param KernelDefaultServices|string $service The service identifier, class name, or interface name.
      * @param bool $shared Whether to reuse and cache the resolved service when supported.
      * @param mixed ...$arguments Arguments passed to the service resolver or constructor.
      *
-     * @return ServiceResult|mixed The resolved service instance or value.
+     * @return KernelServiceResult|mixed The resolved service instance or value.
      *
      * @throws RuntimeException If the service is not registered or cannot be resolved.
      * @throws ClassException If the resolved service is not a valid object.
@@ -357,7 +357,7 @@ abstract class AbstractKernel
      * for subsequent requests or resolutions. Returning `false` causes a
      * new instance to be created for each resolution.
      *
-     * @param CoreServices|string $service The service identifier or
+     * @param KernelDefaultServices|string $service The service identifier or
      *        class/interface name.
      *
      * @return bool `true` to share the service object, otherwise `false`.
@@ -373,12 +373,12 @@ abstract class AbstractKernel
      * A class name may be returned when the service is registered as a class-string,
      * the kernel resolver will instantiate it using the supplied arguments.
      *
-     * @param CoreServices|string $service The service identifier or
+     * @param KernelDefaultServices|string $service The service identifier or
      *        class/interface name.
      * @param mixed ...$arguments Arguments passed to the service resolver or
      *        constructor when applicable.
      *
-     * @return ServiceResult|mixed The resolved service result, a resolvable
+     * @return KernelServiceResult|mixed The resolved service result, a resolvable
      *                                  class name, or `null` when the service cannot
      *                                  be resolved.
      *
@@ -395,7 +395,7 @@ abstract class AbstractKernel
      * This method only checks for the existence of the service identifier
      * and does not guarantee that the service can be successfully resolved.
      *
-     * @param CoreServices|string $service The service identifier or
+     * @param KernelDefaultServices|string $service The service identifier or
      *        class/interface name.
      *
      * @return bool Returns true if the service exists, false otherwise.
@@ -916,7 +916,7 @@ abstract class AbstractKernel
      * Unknown or custom services are not shared by default and must be handled
      * explicitly by the kernel when a shared instance is required.
      *
-     * @param CoreServices|string $service The service identifier or
+     * @param KernelDefaultServices|string $service The service identifier or
      *        class/interface name.
      *
      * @return bool `true` if the built-in service should be shared, otherwise `false`.
@@ -947,7 +947,7 @@ abstract class AbstractKernel
      * Built-in services are resolved by {@see getDefaultService()} when they are
      * not explicitly registered in the kernel container.
      *
-     * @param CoreServices|string $service The service identifier or
+     * @param KernelDefaultServices|string $service The service identifier or
      *        class/interface name.
      *
      * @return bool `true` if the service is a built-in kernel service, otherwise `false`.
@@ -984,11 +984,11 @@ abstract class AbstractKernel
      * Cache providers are resolved using the supplied driver arguments or,
      * when omitted, the configured `system.cache.driver` environment value.
      *
-     * @param CoreServices|string $service The service identifier or
+     * @param KernelDefaultServices|string $service The service identifier or
      *        class/interface name.
      * @param mixed ...$arguments Arguments passed to the service resolver.
      *
-     * @return ServiceResult|mixed The resolved service, or `null` when the identifier is not
+     * @return KernelServiceResult|mixed The resolved service, or `null` when the identifier is not
      *               a built-in service.
      */
     protected final function getDefaultService(

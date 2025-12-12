@@ -27,6 +27,8 @@ use Luminova\Exceptions\Http\ResponseException;
 use Luminova\Interface\ContentResponseInterface;
 
 /**
+ * @phpstan-import-type PreserveTags from ContentResponseInterface
+ *
  * @see https://luminova.ng/docs/0.0.0/templates/template-response-handling
  */
 final class Response implements ContentResponseInterface
@@ -78,9 +80,9 @@ final class Response implements ContentResponseInterface
      * @param array<string,mixed> $headers Response headers.
      * @param bool $compress Enable response compression.
      * @param bool $minify Enable HTML minification (default: `false`).
-     * @param string[]|null $preserveTags HTML tags whose contents should be preserved during minification 
-     *                           (e.g. `PRE`, `CODE`, `SCRIPT`, `STYLE`).
-     *                           If `null`, uses the default from `env(output.minify.preserve.tags)`.
+     * @param PreserveTags|null $preserveTags Case-insensitive HTML tag names whose contents are preserved.
+     *                                      Null uses `output.minify.preserve.tags`, falling back to
+     *                                      `['TEXTAREA', 'CODE']` when the setting is absent.
      *
      * @throws ResponseException If content processing fails.
      */

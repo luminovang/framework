@@ -117,6 +117,10 @@ function root(
  *
  * When `$service` is `null`, the kernel instance is returned. Otherwise, the
  * service is resolved using the application kernel.
+ * 
+ * @phpstan-import-type KernelDefaultServices from \Luminova\Foundation\Core\AbstractKernel
+ * 
+ * @phpstan-import-type KernelServiceResult from \Luminova\Foundation\Core\AbstractKernel
  *
  * **Service Name {@see Kernel::SERVICE_*}:**
  *
@@ -130,12 +134,12 @@ function root(
  * - `redis`        — Redis service.
  * - `cache`        — Cache service.
  *
- * @param Application::CoreKernelServices|string|null $service The service identifier,
+ * @param KernelDefaultServices|string|null $service The service identifier,
  *        abstract-class/interface name, or `null` to return the kernel instance.
  * @param bool $shared Whether to reuse a shared instance when supported.
  * @param mixed ...$arguments Arguments passed to the service resolver.
  *
- * @return Kernel|mixed The resolved service or kernel result.
+ * @return KernelServiceResult|Kernel|mixed The resolved service or kernel result.
  *
  * @throws RuntimeException If the requested service cannot be resolved.
  * @throws ClassException If the service/abstract is not available.
@@ -330,9 +334,11 @@ function upload_progress(?string $identifier = null): array
  *
  * This helper does not render immediately. 
  * It returns a View instance so you can chain rendering or return template content.
+ * 
+ * @phpstan-import-type TemplateTypes from \Luminova\Template\View
  *
  * @param string $template Template file name or identifier.
- * @param string $type Template content type (default: View::HTML).
+ * @param TemplateTypes|string $type Template content type (default: View::HTML).
  *
  * @return View Returns the prepared view instance for rendering or content output.
  * 

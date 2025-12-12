@@ -1245,16 +1245,16 @@ final class Router implements RouterInterface
             return STATUS_ERROR;
         }
         
-        $groups = (self::$routes['cli.groups'][$group] ?? null);
+        $groups = (self::$routes['cli.groups'][$group] ?? []);
         
-        if($groups !== null){
-            foreach($groups as $group){
-                if(isset($group['callback'])){
-                    self::command($group['pattern'], $group['callback']);
+        if($groups !== [] && $groups !== null){
+            foreach($groups as $handler){
+                if(isset($handler['callback'])){
+                    self::command($handler['pattern'], $handler['callback']);
                     continue;
                 }
 
-                $group(...self::builtinInjection($group));
+                $handler(...self::builtinInjection($handler));
             }
 
             $middleware = (self::$routes['cli.middleware'][self::$method][$group] ?? null);

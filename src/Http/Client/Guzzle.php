@@ -22,6 +22,69 @@ use Luminova\Exceptions\Http\RequestException;
 use Luminova\Exceptions\Http\ConnectException;
 use \Psr\Http\Message\{UriInterface, RequestInterface, ResponseInterface};
 
+/**
+ * Configuration forwarded to the Guzzle 7 client and its request handlers.
+ * Timeouts are in seconds. The delay is in milliseconds.
+ *
+ * @phpstan-type GuzzleHeaderValue scalar|null|non-empty-array<array-key, scalar|null>
+ * @phpstan-type GuzzleBody scalar|resource|\Stringable|\Iterator|\Psr\Http\Message\StreamInterface|(callable(int $length): string|false|null)|null
+ * @phpstan-type GuzzleRedirectConfig array{
+ *     max?: int,
+ *     strict?: bool,
+ *     referer?: bool,
+ *     protocols?: list<string>,
+ *     on_redirect?: (callable(RequestInterface $request, ResponseInterface $response, UriInterface $uri): void)|null,
+ *     track_redirects?: bool
+ * }
+ * @phpstan-type GuzzleProxyConfig array{
+ *     http?: string,
+ *     https?: string,
+ *     no?: list<string>
+ * }
+ * @phpstan-type GuzzleMultipartItem array{
+ *     name: string,
+ *     contents: GuzzleBody,
+ *     filename?: string|null,
+ *     headers?: array<string, GuzzleHeaderValue>
+ * }
+ * @phpstan-type GuzzleConfig array{
+ *     base_uri?: UriInterface|string|null,
+ *     handler?: (callable(RequestInterface $request, array<string, mixed> $options): \GuzzleHttp\Promise\PromiseInterface)|null,
+ *     allow_redirects?: bool|GuzzleRedirectConfig|null,
+ *     auth?: array{0: string, 1: string, 2?: 'basic'|'digest'|'ntlm'}|null,
+ *     body?: GuzzleBody,
+ *     cert?: string|array{0: string, 1?: string}|null,
+ *     cookies?: bool|\GuzzleHttp\Cookie\CookieJarInterface|null,
+ *     connect_timeout?: int|float|null,
+ *     crypto_method?: int|null,
+ *     curl?: array<int|'body_as_string', mixed>|null,
+ *     debug?: bool|resource|null,
+ *     decode_content?: bool|string|null,
+ *     delay?: int|float|null,
+ *     expect?: bool|int|null,
+ *     force_ip_resolve?: 'v4'|'v6'|null,
+ *     form_params?: array<array-key, mixed>|object|null,
+ *     headers?: array<string, GuzzleHeaderValue>|null,
+ *     http_errors?: bool|null,
+ *     idn_conversion?: bool|int|null,
+ *     json?: mixed,
+ *     multipart?: array<array-key, GuzzleMultipartItem>|null,
+ *     on_headers?: (callable(ResponseInterface $response): void)|null,
+ *     on_stats?: (callable(\GuzzleHttp\TransferStats $stats): void)|null,
+ *     progress?: (callable(int $downloadSize, int $downloaded, int $uploadSize, int $uploaded): void)|null,
+ *     proxy?: GuzzleProxyConfig|string|null,
+ *     query?: array<array-key, mixed>|string|null,
+ *     read_timeout?: int|float|null,
+ *     sink?: string|resource|\Psr\Http\Message\StreamInterface|null,
+ *     ssl_key?: string|array{0: string, 1?: string}|null,
+ *     stream?: bool|null,
+ *     stream_context?: array<string, array<string, mixed>>|null,
+ *     synchronous?: bool|null,
+ *     timeout?: int|float|null,
+ *     verify?: bool|string|null,
+ *     version?: int|float|string|null
+ * }
+ */
 class Guzzle implements \Luminova\Interface\ClientInterface
 {
     /**
@@ -34,6 +97,8 @@ class Guzzle implements \Luminova\Interface\ClientInterface
     /**
      * {@inheritdoc}
      * 
+     * @param GuzzleConfig $config Client configuration and default request options.
+     *
      * @example - Example Request Client With base URL:
      * 
      * ```php
@@ -66,6 +131,8 @@ class Guzzle implements \Luminova\Interface\ClientInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return ($option is null ? GuzzleConfig : mixed)
      */
     public function getConfig(?string $option = null): mixed
     {
@@ -89,6 +156,8 @@ class Guzzle implements \Luminova\Interface\ClientInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @param GuzzleConfig $options Options forwarded to Guzzle.
      */
     public function send(RequestInterface $request, array $options = []): ResponseInterface
     {
@@ -105,6 +174,8 @@ class Guzzle implements \Luminova\Interface\ClientInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @param GuzzleConfig $options Options forwarded to Guzzle.
      */
     public function sendAsync(RequestInterface $request, array $options = []): PromiseInterface
     {
@@ -113,6 +184,8 @@ class Guzzle implements \Luminova\Interface\ClientInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @param GuzzleConfig $options Options forwarded to Guzzle.
      */
     public function requestAsync(string $method, UriInterface|string $uri = '', array $options = []): PromiseInterface
     {
@@ -121,6 +194,8 @@ class Guzzle implements \Luminova\Interface\ClientInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @param GuzzleConfig $options Options forwarded to Guzzle.
      */
     public function request(
         string $method, 

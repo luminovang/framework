@@ -16,20 +16,7 @@ use Luminova\Exceptions\InvalidArgumentException;
 /**
  * @see Luminova\Security\Validation
  * 
- * @phpstan-type Rules = 'required'|'callback'|'match'|'regex'|
- * 'equals'|'not_equal'|'is_value'|'is_list'|
- * 'in_array'|'username'|'key_exists'|'keys_exists'|
- * 'default'|'fallback'|'nullable'|'name'|'nullbyte'|
- * 'string'|'between'|'lat'|'latitude'|'contains'|
- * 'lng'|'longitude'|'latlng'|'phone'|
- * 'uuid'|'ip'|'numeric'|'integer'|'luhn'|
- * 'digit'|'float'|'email'|'alphanumeric'|
- * 'alphabet'|'url'|'decimal'|'binary'|
- * 'boolean'|'hexadecimal'|'array'|'json'|
- * 'scheme'|'length'|'minlength'|'maxlength'|
- * 'limit'|'minlimit'|'maxlimit'|
- * 'size'|'minsize'|'maxsize'|
- * 'min'|'max'|'fixed'
+ * @phpstan-import-type RuleFunctionNames from \Luminova\Security\Validation
  *
  * @see https://luminova.ng/docs/0.0.0/security-validations/input-string-validation-rules
  */
@@ -85,7 +72,7 @@ final class Rule
      * If no error message is provided, a default message is generated using:
      * "The {field} is invalid ({rule})."
      *
-     * @param string|Rules $rule Rule name (e.g. required, minLength, notEqual)
+     * @param string|RuleFunctionNames $rule Rule name (e.g. required, minLength, notEqual)
      * @param array|null $argument Optional rule arguments (e.g. [5], ['a', 'b'])
      * @param string|null $error Custom validation error message
      *
@@ -116,7 +103,7 @@ final class Rule
      * This method does not perform validation. It only verifies whether
      * the given rule name is supported by the validator.
      *
-     * @param string|Rules $name Rule name.
+     * @param string|RuleFunctionNames $name Rule name.
      * 
      * @return bool True if rule exists, false otherwise.
      */

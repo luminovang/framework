@@ -61,7 +61,9 @@ use Luminova\Exceptions\{
  * @property-read string $_href Relative path from entry URI (When Prefixing Enabled).
  * @property-read string $_asset Relative path from entry URI to asset directory (When Prefixing Enabled).
  * 
- * @phpstan-type Types
+ * @phpstan-import-type PreserveTags from \Luminova\Interface\ContentResponseInterface
+ *
+ * @phpstan-type TemplateTypes
  *     'html'|'xhtml'|'json'|'text'|'xml'|'js'|'bin'|'css'|'rdf'|'atom'|'rss'|
  *     'png'|'jpeg'|'gif'|'webp'|'svg'|'avif'|'mp3'|'ogg'|'webm'|'mp4'|'txt'
  *
@@ -348,7 +350,7 @@ final class View implements LazyObjectInterface
     /**
      * Minify HTML content.
      * 
-     * @var array{minifiable:bool,preserve:array,buttons:array} $minification 
+     * @var array{minifiable:bool,preserve:PreserveTags,buttons:array} $minification
      */
     private array $minification = [
         'minifiable'  => false,
@@ -1005,7 +1007,7 @@ final class View implements LazyObjectInterface
      * have their contents preserved during minification process. 
      *
      * @param bool $enable Whether to minify the template content.
-     * @param string[]|null $preserveTags HTML tags whose content should be preserved,
+     * @param PreserveTags|null $preserveTags HTML tags whose content should be preserved,
      *        such as `PRE`, `CODE`, `SCRIPT`, and `STYLE`.
      *        If `null`, the current configured tags are used.
      * @param string[]|null $codeBlockButtons Code block actions to enable,
@@ -1252,7 +1254,7 @@ final class View implements LazyObjectInterface
     /**
      * Check if page cache has expired.
      * 
-     * @param Types|string|null $type The view content type (default: `self::HTML`).
+     * @param TemplateTypes|string|null $type The view content type (default: `self::HTML`).
      * 
      * @return bool Returns true if cache doesn't exist or expired.
      * @throws RuntimeException Throw if the cached version doesn't match with the current view type.
@@ -1369,7 +1371,7 @@ final class View implements LazyObjectInterface
      *
      * @param Closure $onRenew Callback invoked when the cache is unavailable or expired.
      * @param array<string,mixed> $options Options passed to the renewal callback.
-     * @param Types|string|null $type Template content type to check, such as `View::HTML` or `View::JSON`.
+     * @param TemplateTypes|string|null $type Template content type to check, such as `View::HTML` or `View::JSON`.
      *
      * @return int `reuse()` status when a valid cache is reused, otherwise the callback status.
      *
@@ -1470,7 +1472,7 @@ final class View implements LazyObjectInterface
      *
      * @param string $template View template name or path without extension,
      *                         such as `dashboard/index`.
-     * @param Types|string $type View content type. Defaults to `View::HTML`.
+     * @param TemplateTypes|string $type View content type. Defaults to `View::HTML`.
      *
      * @return self Returns this view instance.
      * @throws InvalidArgumentException If the template name is empty or the

@@ -15,6 +15,10 @@ use \Psr\Http\Message\StreamInterface;
 use Luminova\Exceptions\JsonException;
 use Luminova\Exceptions\Http\ResponseException;
 
+/**
+ * @phpstan-type PreserveTag 'TEXTAREA'|'SCRIPT'|'STYLE'|'SVG'|'MATH'|'CODE'|'PRE'|'textarea'|'script'|'style'|'svg'|'math'|'code'|'pre'
+ * @phpstan-type PreserveTags list<PreserveTag>
+ */
 interface ContentResponseInterface
 {
     /**
@@ -34,9 +38,9 @@ interface ContentResponseInterface
      * @param array<string,mixed> $headers Response headers.
      * @param bool $compress Enable response compression.
      * @param bool $minify Enable HTML minification (default: `false`).
-     * @param string[]|null $preserveTags HTML tags whose contents should be preserved during minification 
-     *                                    (e.g. `PRE`, `CODE`, `SCRIPT`, `STYLE`).
-     *                                    If `null`, uses the default from `env(output.minify.preserve.tags)`.
+     * @param PreserveTags|null $preserveTags Case-insensitive HTML tag names whose contents are preserved.
+     *                                      Null uses `output.minify.preserve.tags`, falling back to
+     *                                      `['TEXTAREA', 'CODE']` when the setting is absent.
      *
      * @return ContentResponseInterface Returns a shared response instance.
      * @throws ResponseException If content processing fails.
@@ -86,9 +90,9 @@ interface ContentResponseInterface
      * Overrides the `output.minify.html` environment setting.
      *
      * @param bool $minify Whether to enable HTML minification (default: true).
-     * @param string[]|null $preserveTags HTML tags whose contents should be excluded from minification
-     *                                   (e.g. `PRE`, `CODE`, `SCRIPT`, `STYLE`, `TEXTAREA`, `SVG`, `MATH`).
-     *                                   (default: `env('output.minify.preserve.tags')`) when `null`.
+     * @param PreserveTags|null $preserveTags Case-insensitive HTML tag names whose contents are preserved.
+     *                                      Null keeps the current setting. An empty array clears the
+     *                                      configured tag list.
      * @param string[]|null $codeBlockButtons Code block actions to enable (e.g. `copy`, `ai`, `run`) (default: `env('output.minify.codeblock.buttons')`) when `null`..
      *
      * @return self Returns the Response instance for method chaining.

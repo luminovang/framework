@@ -38,23 +38,35 @@ class Inputs extends Document
      * Dynamically generates an HTML input element based on the called static method name.
      *
      * @param string $method The input type (method name being called).
-     * @param array $arguments The arguments: [string $name, mixed $value, bool $close, array $attr].
+     * @param array<int|string, mixed> $arguments The input name, value, closing flag, and attributes.
      *                          - $name (string): The name attribute of the input.
      *                          - $value (mixed): The value attribute of the input (optional).
      *                          - $close (bool): Whether the input is self-closing (default: false).
      *                          - $attr (array): Additional attributes for the input element (optional).
      * 
      * @return string Return the generated HTML input element.
-     * 
-     *  **Supported types:**
-     * - inputs: Handles various input types by delegating to the input generation method.
      */
     public static function __callStatic(string $method, array $arguments): string
     {
-        $method = str_replace('_', '-', $method);
-        [$name, $value, $close, $attr] = $arguments + [null, null, false, []];
-        
-        return self::input($method, $name, $value, $close, $attr);
+        $name = $arguments['name'] ?? $arguments[0] ?? '';
+        $value = $arguments['value'] ?? $arguments[1] ?? '';
+        $closeElement = $arguments['closeElement'] ?? $arguments[2] ?? false;
+        $attributes = $arguments['attr'] ?? $arguments[3] ?? [];
+
+        // The closing flag as the second positional argument.
+        if (in_array($method, ['hidden', 'tel', 'password'], true) && is_bool($arguments[1] ?? null)) {
+            $value = $arguments['value'] ?? $arguments[2] ?? '';
+            $closeElement = $arguments['closeElement'] ?? $arguments[1];
+        }
+
+        return self::element(
+            'input',
+            str_replace('_', '-', $method),
+            (string) $name,
+            (string) $value,
+            (bool) $closeElement,
+            (array) $attributes
+        );
     }
 
     /**

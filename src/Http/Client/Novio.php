@@ -37,6 +37,61 @@ use Luminova\Interface\{PromiseInterface, ClientInterface, CookieJarInterface};
 use Luminova\Exceptions\Http\{RequestException, ConnectException, ClientException, ServerException};
 
 /**
+ * Configuration keys are optional. Novio defaults to IDN conversion,
+ * content decoding, and following up to five redirects. Timeouts are in
+ * milliseconds and default to zero. Streaming uses php://temp by default.
+ *
+ * @phpstan-type NovioHeaderValue scalar|null|non-empty-array<array-key, scalar|null>
+ * @phpstan-type NovioSslConfig array{
+ *     verify_host?: int|null,
+ *     cert_info?: string|null,
+ *     cert_path?: string|null,
+ *     ssl_cert_file?: string|null,
+ *     ssl_cert_password?: string|null,
+ *     cert_timeout?: int|null
+ * }
+ * @phpstan-type NovioProxyConfig array{
+ *     http?: string|null,
+ *     https?: string|null,
+ *     no?: array<array-key, string>|null,
+ *     username?: string|null,
+ *     password?: string|null
+ * }
+ * @phpstan-type NovioMultipartItem array{
+ *     name: string,
+ *     contents: string|CURLFile,
+ *     filename?: string|null
+ * }
+ * @phpstan-type NovioConfig array{
+ *     base_uri?: string|null,
+ *     idn_conversion?: bool|int|null,
+ *     idn_variant?: int|null,
+ *     headers?: array<string, NovioHeaderValue>|null,
+ *     query?: array<array-key, mixed>|object|null,
+ *     body?: array<array-key, mixed>|string|null,
+ *     form_params?: array<array-key, mixed>|object|null,
+ *     multipart?: array<array-key, NovioMultipartItem>|null,
+ *     cookies?: CookieJarInterface|string|null,
+ *     proxy?: NovioProxyConfig|string|null,
+ *     verify?: bool|string|null,
+ *     ssl?: NovioSslConfig|null,
+ *     timeout?: int|null,
+ *     connect_timeout?: int|null,
+ *     allow_redirects?: bool|null,
+ *     max?: int|null,
+ *     file_time?: bool|null,
+ *     version?: int|null,
+ *     decode_content?: bool|string|null,
+ *     referer?: bool|string|null,
+ *     stream?: bool|null,
+ *     sink?: string|resource|null,
+ *     output_headers?: bool|null,
+ *     http_errors?: bool|null,
+ *     on_headers?: (callable(Response $response, string $header): void)|null,
+ *     onBeforeRequest?: (callable(string $url, list<string> $headers, int|null $jobId): void)|null,
+ *     onProgress?: (callable(CurlHandle $handle, float $downloadSize, float $downloaded, float $uploadSize, float $uploaded): void)|null
+ * }
+ *
  * @see https://luminova.ng/docs/0.0.0/http-clients/novio-http-client
  */
 class Novio implements ClientInterface
@@ -44,7 +99,7 @@ class Novio implements ClientInterface
     /**
      * The extended options.
      * 
-     * @var array<string,mixed> $mutable
+     * @var NovioConfig|null $mutable
      */
     private ?array $mutable = null;
 
@@ -133,6 +188,8 @@ class Novio implements ClientInterface
     /**
      * {@inheritdoc}
      * 
+     * @param NovioConfig $config Client configuration.
+     *
      * @example - Example Request Client With base URL:
      * 
      * ```php
@@ -163,7 +220,7 @@ class Novio implements ClientInterface
      *
      * Call `add()` to queue requests, then `run()` or `iterator()` to execute.
      *
-     * @param array<string, mixed> $config Optional configuration settings.
+     * @param NovioConfig $config Client configuration shared by queued requests.
      * 
      * @return self Return a new instance of Novio class that resolves to Novio multi handler.
      *
@@ -202,7 +259,7 @@ class Novio implements ClientInterface
      *
      * @param string $method  HTTP method (e.g. Method::HEAD, Method::HEAD).
      * @param UriInterface|string $uri Optional target URI.
-     * @param array<string,mixed> $options Optional request options (headers, body, etc).
+     * @param NovioConfig $options Configuration for this request.
      * 
      * @return self Return instance of Novio class.
      * @throws RequestException Throws if called without initializing Novio multi request.
@@ -256,6 +313,8 @@ class Novio implements ClientInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return ($option is null ? NovioConfig : mixed)
      */
     public function getConfig(?string $option = null): mixed
     {
@@ -270,6 +329,8 @@ class Novio implements ClientInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return NovioConfig The original client configuration.
      */
     public function getConfigs(): array
     {
@@ -403,6 +464,8 @@ class Novio implements ClientInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @param NovioConfig $options Configuration for this request.
      */
     public function send(RequestInterface $request, array $options = []): ResponseInterface
     {
@@ -419,6 +482,8 @@ class Novio implements ClientInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @param NovioConfig $options Configuration for this request.
      */
     public function sendAsync(RequestInterface $request, array $options = []): PromiseInterface
     {
@@ -427,6 +492,8 @@ class Novio implements ClientInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @param NovioConfig $options Configuration for this request.
      */
     public function requestAsync(string $method, UriInterface|string $uri = '', array $options = []): PromiseInterface
     {
@@ -439,6 +506,8 @@ class Novio implements ClientInterface
     
     /**
      * {@inheritdoc}
+     *
+     * @param NovioConfig $options Configuration for this request.
      */
     public function request(string $method, UriInterface|string $uri = '', array $options = []): ResponseInterface
     {
@@ -540,7 +609,7 @@ class Novio implements ClientInterface
      * 
      * @param string $method The HTTP request method.
      * @param UriInterface|string $uri Optional URL to use.
-     * @param array<string,mixed> $options Optional request options.
+     * @param NovioConfig $options Configuration for this request.
      * 
      * @return array Return an array of request information and Novio object. 
      * @throws ClientException Throw of error occurs.
@@ -736,7 +805,7 @@ class Novio implements ClientInterface
     /**
      * Extend request options.
      * 
-     * @param array<string,mixed> $options.
+     * @param NovioConfig $options Configuration to merge with the client configuration.
      */
     private function extendOptions(array $options): void 
     {
@@ -1116,9 +1185,9 @@ class Novio implements ClientInterface
      *
      * @param string $header The raw header string to process.
      * @param Stream|null $stream The stream object to write headers to if outputting headers.
-     * @param ResponseInterface|null $response The response object to update with new headers.
+     * @param Response|null $response The response object to update with new headers.
      * @param bool $printHeaders Whether to output headers to the stream.
-     * @param callable|null $onHeader Optional callback function to execute for each header.
+     * @param (callable(Response $response, string $header): void)|null $onHeader Optional callback for a received header.
      *
      * @return int The length of the processed header.
      *
@@ -1167,14 +1236,7 @@ class Novio implements ClientInterface
      * This function configures SSL/TLS settings for the cURL request, including
      * certificate verification and custom certificate files.
      *
-     * @param array|string|null $ssl SSL configuration. Can be:
-     *                               - A string representing the path to the certificate info file
-     *                               - An array with keys:
-     *                                 'verify_host' (int): SSL verification level (0-2)
-     *                                 'cert_info' (string): Path to the certificate info file
-     *                                 'ssl_cert_file' (string): Path to the SSL certificate file
-     *                                 'ssl_cert_password' (string): Password for the SSL certificate
-     *                                 'cert_timeout' (int): Certificate cache timeout
+     * @param NovioSslConfig|null $ssl SSL certificate settings.
      * @param string|bool|null $verify SSL verification or cert path.
      *
      * @return void
@@ -1245,7 +1307,7 @@ class Novio implements ClientInterface
     /**
      * Sets the proxy for the cURL request based on the provided proxy configuration.
      *
-     * @param array|string $proxy The proxy configuration, which can be a string or an associative array.
+     * @param NovioProxyConfig|string $proxy Proxy URL or per-scheme settings.
      *
      * @return void
      * @throws RequestException If the provided proxy format is invalid.
@@ -1413,7 +1475,7 @@ class Novio implements ClientInterface
      * are not met or if the stream cannot be opened.
      *
      * @param CurlHandle $curl The cURL handle, passed by reference, used to close the connection in case of an error.
-     * @param mixed $sink A resource or a string representing the file path to be used for the stream.
+     * @param resource|string $sink A readable and writable stream resource or its path.
      * 
      * @return Stream Return the created Stream object.
      * @throws RequestException If the stream cannot be opened, or if it is not both readable and writable.
@@ -1520,9 +1582,9 @@ class Novio implements ClientInterface
     /**
      * Create a multipart form data array from given items.
      *
-     * @param array $items The array of multipart items, each containing 'name' and 'contents'.
+     * @param array<array-key, NovioMultipartItem> $items The multipart form fields.
      *
-     * @return array The formatted multipart data array.
+     * @return list<NovioMultipartItem> The formatted multipart data.
      * @throws RequestException If an item is missing the required 'name' key or has invalid contents.
      */
     public static function getMultiPart(array $items): array
@@ -1590,9 +1652,9 @@ class Novio implements ClientInterface
     /**
      * Convert an array of headers to cURL format.
      *
-     * @param array $headers The request headers.
+     * @param array<string, NovioHeaderValue> $headers The request headers.
      *
-     * @return array<int,string> Return request headers as array.
+     * @return list<string> Request headers formatted for cURL.
      */
     private static function toRequestHeaders(array $headers): array
     {

@@ -160,7 +160,9 @@ final class FileCache extends AbstractCache
         ?callable $onItem = null
     ): bool
     {
-        // $this->reset();
+        $this->iterator = [];
+        $this->position = 0;
+        $this->isResult = false;
 
         if ($keys === [] || !$this->isConn()) {
             return false;
@@ -171,15 +173,15 @@ final class FileCache extends AbstractCache
         $keys = $this->toKeys($keys);
 
         if ($onItem === null) {
-            $exists = $this->exists($keys);
-
-            if ($exists <= 0) {
+            if (!$this->load(triggerGc: false)) {
                 return false;
             }
 
-            $this->iterator = $keys;
-            $this->isResult = true;
-            return true;
+            $this->iterator = array_values(array_filter(
+                $keys,
+                fn (string $key): bool => !$this->isExpired($this->items[$key] ?? null)
+            ));
+            return $this->isResult = $this->iterator !== [];
         }
 
         $this->load(triggerGc: false);
@@ -225,24 +227,22 @@ final class FileCache extends AbstractCache
             return null;
         }
 
-        if (!isset($this->iterator[$this->position])) {
-            // $this->reset();
-            return null;
+        while (isset($this->iterator[$this->position])) {
+            $key = $this->iterator[$this->position++];
+            $item = $this->items[$key] ?? null;
+
+            if ($this->isExpired($item) || !$this->isValidSignature($key, $item)) {
+                continue;
+            }
+
+            return [
+                'key' => $this->toUserKey($key),
+                'value' => $this->getItem($key),
+            ];
         }
 
-        $key = $this->iterator[$this->position];
-        $this->position++;
-
-        $result = $this->conn->get($key);
-
-        if ($result === false || $result === null) {
-            return null;
-        }
-
-        return $this->onItem([
-            'key'   => $key,
-            'value' => $result,
-        ]);
+        $this->isResult = false;
+        return null;
     }
 
     /**
@@ -250,32 +250,11 @@ final class FileCache extends AbstractCache
      */
     public function fetchResult(): array
     {
-        if ($this->iterator === [] || !$this->isResult || !$this->isConn()) {
-            //$this->reset();
-            return [];
-        }
-
-        if ($this->items === []) {
-            //$this->reset();
-            return [];
-        }
-
         $results = [];
 
-        foreach ($this->iterator as $i => $key) {
-            $value = $this->items[$i] ?? null;
-
-            if ($value === null) {
-                continue;
-            }
-
-            $results[] = $this->onItem([
-                'key'   => $key,
-                'value' => $value,
-            ]);
+        while (($item = $this->fetchNext()) !== null) {
+            $results[] = $item;
         }
-
-        // $this->reset();
 
         return $results;
     }
@@ -600,16 +579,22 @@ final class FileCache extends AbstractCache
             return false;
         }
 
-        try{
-            if($this->commit()){
-                unset(
-                    $this->items[$key], 
-                    $this->hashes[$key]
-                );
+        $item = $this->items[$key];
+        $committed = false;
+        unset($this->items[$key]);
+
+        try {
+            $committed = $this->commit();
+            if ($committed) {
+                unset($this->hashes[$key]);
                 return true;
             }
         } catch (Throwable $e) {
             $this->errorHandler($e, 'deleteItem');
+        } finally {
+            if (!$committed) {
+                $this->items[$key] = $item;
+            }
         }
 
         return false;

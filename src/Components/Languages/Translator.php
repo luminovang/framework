@@ -22,6 +22,11 @@ use function Luminova\Funcs\locale;
  */
 final class Translator implements LazyObjectInterface
 {
+    /** 
+     * @var array<string, array<string|int, mixed>> 
+     */
+    private array $catalogs = [];
+
     /**
      * Translate constructor.
      *
@@ -57,8 +62,7 @@ final class Translator implements LazyObjectInterface
      *
      * @param string $lang The language transaction context and key(s) (e.g., `App.error`, `Users.login.invalid_email`).
      * @param string|null $default The fallback message to return if translation is not found.
-     * @param array<string,string> $placeholders An option translation placeholders to replace contents of message with 
-     *          (e.g, `['name' => 'Peter', '20']`).
+     * @param array<int|string,mixed> $placeholders Optional replacements for positional or named placeholders (e.g, `['name' => 'Peter', '20']`).
      * 
      * @return string Return the translation text or the fallback value if any.
      * @throws NotFoundException When translation file cannot be loaded.
@@ -74,7 +78,8 @@ final class Translator implements LazyObjectInterface
         if ($translations === []) {
             if(!$default){
                 throw new NotFoundException(sprintf(
-                    'No "%s" translations found for in: %s, set default message to suppress this error.', 
+                    'No "%s" translations found for in: %s, 
+                    set default message to suppress this error.', 
                     $lang, 
                     $filename
                 ));
@@ -84,16 +89,23 @@ final class Translator implements LazyObjectInterface
         }
 
         foreach ($keys as $key) {
-            if (isset($translations[$key])) {
-                $translations = $translations[$key];
-            } else {
+            if (
+                !is_array($translations)
+                || !isset($translations[$key])
+            ) {
                 return $default;
             }
+
+            $translations = $translations[$key];
         }
 
-        return ($placeholders !== [] && $translations && is_string($translations))
+        if (!is_string($translations)) {
+            return $default;
+        }
+
+        return ($placeholders !== [] && $translations !== '')
             ? self::replacePlaceholders($translations, $placeholders)
-            : $default;
+            : $translations;
     }
 
     /**
@@ -101,7 +113,7 @@ final class Translator implements LazyObjectInterface
      * @param string $filename 
      * @param bool $system for luminova internal system translations.
      * 
-     * @return array Return an array of translations.
+     * @return array<string|int, mixed> The loaded translation catalog.
      * @throws RuntimeException If local is not valid.
      */
     private function load(string $filename, bool $system = false): array
@@ -110,7 +122,8 @@ final class Translator implements LazyObjectInterface
 
         if(!$locale){
             throw new RuntimeException(
-                'Invalid application locale. Set application locale either from "$lang->setLocale()" or in environment file "app.locale=xx".'
+                'Invalid application locale. Set application locale either from "$lang->setLocale()" 
+                or in environment file "app.locale=xx".'
             );
         }
 
@@ -119,7 +132,23 @@ final class Translator implements LazyObjectInterface
             ? __DIR__ . '/Locals/' 
             : Luminova::root('/app/Languages/');
 
-        return Luminova::import($path . $filename, throw: false, once: true) ?? [];
+        $file = $path . $filename;
+
+        if (isset($this->catalogs[$file])) {
+            return $this->catalogs[$file];
+        }
+
+        $catalog = Luminova::import(
+            $file, 
+            throw: false, 
+            once: false
+        );
+
+        if (!is_array($catalog)) {
+            return [];
+        }
+
+        return $this->catalogs[$file] = $catalog;
     }
 
     /**

@@ -53,7 +53,7 @@ final class Sitemap
      * 
      * @var int GENERATE_LINK_TREE
      */
-    public const GENERATE_LINK_TREE = 2;
+    public const GENERATE_LINK_TREE = 3;
 
     /**
      * Visited links.
@@ -117,13 +117,6 @@ final class Sitemap
      * @var int $memoryThreshold  
      */
     private static int $memoryThreshold = 0;
-
-    /**
-     * Message verbosity level.
-     * 
-     * @var int $verbose  
-     */
-    private static int $verbose = 3;
 
     /**
      * Application HTTPS url.
@@ -232,9 +225,21 @@ final class Sitemap
             : self::toUrl($url);
 
         if ($url === '' || $url === '/') {
-            throw new RuntimeException(
-                sprintf('Invalid start URL "%s". Set a valid one in .env (app.start.url).', $url)
+            $env = basename(Env::file());
+            $hostname = $_SERVER['HTTP_HOST'] ?? 'localhost';
+
+            $example = sprintf(
+                'http://%s/%s/public/',
+                $hostname,
+                basename(getcwd())
             );
+
+            throw new RuntimeException(sprintf(
+                'Invalid start URL "%s". Configure a valid URL in %s (app.start.url), e.g., "%s".',
+                $url,
+                $env,
+                $example
+            ));
         }
 
         self::$visited = [];
@@ -282,7 +287,10 @@ final class Sitemap
             ? 'broken.sitemap.json' 
             : $basename;
 
-        return json_encode(self::$failed, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        return json_encode(
+            self::$failed, 
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+        );
     }
 
     /**
@@ -530,7 +538,7 @@ final class Sitemap
      * @param string|null $color Optional color to apply (e.g., 'error', 'info').
      * @param string $method CLI output method to call (default: `writeln`).
      * @param bool $output Whether to flush with the last label.
-     * @param string $verbose Verbosity tag (e.g., 'NORMAL', 'SUCCESS', 'ERROR', 'DEBUG').
+     * @param NORMAL'|'SUCCESS'|'ERROR'|'DEBUG' $mode Verbosity mode tag.
      * @param bool $label Whether to save this message as the current label.
      * 
      * @return void
@@ -540,25 +548,27 @@ final class Sitemap
         ?string $color = null, 
         string $method = 'writeln',
         bool $output = false,
-        string $verbose = 'NORMAL',
+        string $mode = 'NORMAL',
         bool $label = false
     ): void 
     {
+        $verbose = self::$options['verbose'];
+
         if (
-            self::$verbose < 3 
+            $verbose < 3 
             && $message !== 'flush' 
             && $method !== 'flush' 
-            && $verbose !== 'NORMAL'
+            && $mode !== 'NORMAL'
         ) {
-            if (self::$verbose === 0) {
+            if ($verbose === 0) {
                 return;
             }
 
-            if (self::$verbose === 1 && $verbose !== 'SUCCESS') {
+            if ($verbose === 1 && $mode !== 'SUCCESS') {
                 return;
             }
 
-            if (self::$verbose === 2 && !in_array($verbose, ['SUCCESS', 'ERROR'], true)) {
+            if ($verbose === 2 && !in_array($mode, ['SUCCESS', 'ERROR'], true)) {
                 return;
             }
         }
@@ -703,7 +713,7 @@ final class Sitemap
         $path = ltrim(strtolower($path), '/');
 
         if (
-            !self::$options['ignoreAssets'] && 
+            self::$options['ignoreAssets'] &&
             (str_starts_with($path, 'public/assets/') || str_starts_with($path, 'assets/'))
         ) {
             return false;
@@ -752,6 +762,9 @@ final class Sitemap
         $uri = parse_url($url, PHP_URL_PATH) ?: null;
         $urls = [$uri, $url];
 
+        $verbose = self::$options['verbose'];
+        $normalizedUrl = self::normalizeUrl($url);
+
         foreach ($patterns as $pattern) {
             if ($pattern === '') {
                 continue;
@@ -774,11 +787,11 @@ final class Sitemap
                 }
 
                 if (preg_match($pattern, $href)) {
-                    if($output){
+                    if($verbose >= 3 && $output){
                         self::_print(
-                            '[Ignored] ' . self::normalizeUrl($url), 
+                            "[Ignored] {$normalizedUrl}", 
                             'yellow',
-                            verbose: 'ERROR'
+                            mode: 'ERROR'
                         );
                     }
                     return true;
@@ -936,7 +949,7 @@ final class Sitemap
                         self::_print('flush', output: true);
                     }
                     
-                    self::_print("[Failed] {$trimmed}", 'red', verbose: 'ERROR');
+                    self::_print("[Failed] {$trimmed}", 'red', mode: 'ERROR');
                 }
             }
 
@@ -945,13 +958,19 @@ final class Sitemap
     
         try{
             $dom = new DOMDocument();
-            @$dom->loadHTML($contents['document']);
+            @$dom->loadHTML(
+                '<?xml encoding="UTF-8">' . $contents['document'],
+                LIBXML_HTML_NOIMPLIED 
+                    | LIBXML_HTML_NODEFDTD 
+                    | LIBXML_NOERROR 
+                    | LIBXML_NOWARNING
+            );
         }catch(Throwable $e){
             if(self::$label){
                 self::_print('flush', output: true);
             }
 
-            self::_print("[Error] {$e->getMessage()}", 'red', verbose: 'ERROR');
+            self::_print("[Error] {$e->getMessage()}", 'red', mode: 'ERROR');
             return $deep ? false : self::$urls;
         }
 
@@ -1033,9 +1052,9 @@ final class Sitemap
             self::_print(
                 sprintf('Max scan limit reached: %d', self::$config->maxScan),
                 'error',
-                verbose: 'DEBUG'
+                mode: 'DEBUG'
             );
-            self::_print('', verbose: 'DEBUG');
+            self::_print('', mode: 'DEBUG');
             return true;
         }
 
@@ -1043,9 +1062,9 @@ final class Sitemap
             self::_print(
                 sprintf('Memory usage exceeded limit: %s', Converter::toUnit(self::$memoryThreshold, withName: true)),
                 'error',
-                verbose: 'DEBUG'
+                mode: 'DEBUG'
             );
-            self::_print('', verbose: 'DEBUG');
+            self::_print('', mode: 'DEBUG');
             return true;
         }
 
@@ -1133,11 +1152,11 @@ final class Sitemap
             }
 
             if ($isError) {
-                self::_print($label, 'red', verbose: 'ERROR', label: true);
+                self::_print($label, 'red', mode: 'ERROR', label: true);
                 return false;
             }
             
-            self::_print("[Completed] {$trimmed}", verbose: 'SUCCESS', label: true);
+            self::_print("[Completed] {$trimmed}", mode: 'SUCCESS', label: true);
             $modified = $response->getFileTime();
 
             return [
@@ -1149,7 +1168,7 @@ final class Sitemap
         }catch(Throwable $e){
             self::_print('flush');
             self::_print('flush', output: true);
-            self::_print("[Error] {$e->getMessage()}", 'red', verbose: 'ERROR', label: true);
+            self::_print("[Error] {$e->getMessage()}", 'red', mode: 'ERROR', label: true);
         }
 
         return [];

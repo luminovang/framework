@@ -117,7 +117,7 @@ final class Math
      */
     public static function divide(float|int $a, float|int $b): ?float
     {
-        return ($b === 0) ? null : $a / $b;
+        return ((float) $b === 0.0) ? null : $a / $b;
     }
 
     /**

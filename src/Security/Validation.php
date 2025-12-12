@@ -38,54 +38,22 @@ use Luminova\Interface\{RequestInterface, LazyObjectInterface, InputValidationIn
  *
  * @link https://luminova.ng/docs/0.0.0/security-validations/input-validation-rules
  * @see Rule
- *
- * **Available Rules:**
- *
- * Basic:
- * ```
- * nullable, nullbyte, required, alphanumeric, alphabet, numeric, boolean,
- * hexadecimal, string, array, json, url, phone, email
- * ```
- *
- * Range / Length:
- * ```
- * between, max, min, size, limit, length, fixed,
- * maxlength, minlength, maxsize, minsize, maxlimit, minlimit
- * ```
- *
- * Type / Format:
- * ```
- * float, integer, decimal, binary, scheme, latitude, longitude,
- * username, is_value, phone, email, uuid, ip, path
- * ```
- *
- * Comparison:
- * ```
- * match, contains, regex, equals, not_equal
- * ```
- *
- * Array:
- * ```
- * in_array, is_list, keys_exists
- * ```
- *
- * Utility:
- * ```
- * callback, default
- * ```
- *
- * **PHPStan Types:**
- *
- * @phpstan-type RuleName =
- *     'nullable'|'nullbyte'|'required'|'alphanumeric'|'alphabet'|'numeric'|'boolean'|
- *     'hexadecimal'|'string'|'array'|'json'|'url'|'phone'|'email'|'luhn'|
- *     'between'|'max'|'min'|'size'|'limit'|'length'|'fixed'|'luhn'|
- *     'maxlength'|'minlength'|'maxsize'|'minsize'|'maxlimit'|'minlimit'|
- *     'float'|'integer'|'decimal'|'binary'|'scheme'|'latitude'|'longitude'|
- *     'username'|'name'|'is_value'|'uuid'|'ip'|'path'|
- *     'match'|'contains'|'equals'|'not_equal'|
- *     'in_array'|'is_list'|'keys_exists'|
- *     'callback'|'default'
+ * 
+ * @phpstan-type RuleFunctionNames = 
+ *      'required'|'callback'|'match'|'regex'|
+ *      'equals'|'not_equal'|'is_value'|'is_list'|
+ *      'in_array'|'username'|'key_exists'|'keys_exists'|
+ *      'default'|'fallback'|'nullable'|'name'|'nullbyte'|
+ *      'string'|'between'|'lat'|'latitude'|'contains'|
+ *      'lng'|'longitude'|'latlng'|'phone'|
+ *      'uuid'|'ip'|'numeric'|'integer'|'luhn'|
+ *      'digit'|'float'|'email'|'alphanumeric'|
+ *      'alphabet'|'url'|'decimal'|'binary'|
+ *      'boolean'|'hexadecimal'|'array'|'json'|
+ *      'scheme'|'length'|'minlength'|'maxlength'|
+ *      'limit'|'minlimit'|'maxlimit'|
+ *      'size'|'minsize'|'maxsize'|
+ *      'min'|'max'|'fixed'
  *
  * @phpstan-type RuleExpression =
  *     'between(int,int)'|
@@ -95,7 +63,6 @@ use Luminova\Interface\{RequestInterface, LazyObjectInterface, InputValidationIn
  *     'maxlength(int)'|'minlength(int)'|
  *     'maxsize(int)'|'minsize(int)'|
  *     'maxlimit(int|float)'|'minlimit(int|float)'|
- *
  *     'float(string)'|'integer(string)'|'decimal(string)'|
  *     'binary(bool,bool)'|
  *     'scheme(string)'|
@@ -106,18 +73,15 @@ use Luminova\Interface\{RequestInterface, LazyObjectInterface, InputValidationIn
  *     'email(array,bool)'|
  *     'uuid(int)'|'ip(int)'|
  *     'path(string)'|
- *
  *     'match(string)'|
  *     'equals(string)'|'not_equal(string)'|
- *
  *     'in_array(array)'|
  *     'is_list(int)'|
  *     'keys_exists(array)'|
- *
  *     'callback(callable)'|
  *     'default(mixed)'
  *
- * @phpstan-type InputRules = RuleName|RuleExpression|string
+ * @phpstan-type InputRules = RuleFunctionNames|RuleExpression|string
  */
 final class Validation implements InputValidationInterface, LazyObjectInterface
 {
@@ -162,7 +126,7 @@ final class Validation implements InputValidationInterface, LazyObjectInterface
      * Keys are field names, and values are arrays mapping rule names to messages.
      * Placeholders like {field}, {value}, {rule} can be used for dynamic messages.
      * 
-     * @var array<string,array<RuleName,string>> $messages
+     * @var array<string,array<RuleFunctionNames,string>> $messages
      * 
      * @example - Example:
      * ```php

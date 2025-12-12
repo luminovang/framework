@@ -119,6 +119,7 @@ final class Mask
     ): string 
     {
         $length = strlen($phone);
+        $visible = max(0, $visible);
 
         if ($length <= $visible) {
             return $phone;
@@ -127,7 +128,7 @@ final class Mask
         $maskLength = $length - $visible;
 
         return str_repeat($masker, $maskLength)
-            . substr($phone, -$visible);
+            . ($visible > 0 ? substr($phone, -$visible) : '');
     }
 
     /**
@@ -146,6 +147,7 @@ final class Mask
     ): string 
     {
         $clean = preg_replace('/\D+/', '', $card);
+        $visible = max(0, $visible);
 
         if ($clean === null || strlen($clean) <= $visible) {
             return $card;
@@ -154,7 +156,7 @@ final class Mask
         $maskedLength = strlen($clean) - $visible;
 
         $masked = str_repeat($masker, $maskedLength)
-            . substr($clean, -$visible);
+            . ($visible > 0 ? substr($clean, -$visible) : '');
 
         return trim(chunk_split($masked, 4, ' '));
     }
@@ -186,6 +188,6 @@ final class Mask
 		}
 
 		return str_repeat('*', $len - $visible) 
-            . substr($password, -$visible);
+            . ($visible > 0 ? substr($password, -$visible) : '');
 	}
 }

@@ -502,39 +502,46 @@ final class Promise implements PromiseInterface
     public static function all(iterable $promises): PromiseInterface
     {
         $queue = Queue::queue();
-        return new self(function (callable $resolve, callable $reject) use ($promises, $queue) {
-            $results = [];
-            $remaining = count($promises);
-            $finish = false;
+        $aggregate = new self();
+        $results = [];
+        // Keep one pending slot until all inputs have been registered.
+        $remaining = 1;
 
-            if ($remaining === 0) {
-                $resolve([]);
-                return;
-            }
-
+        try {
             foreach ($promises as $index => $promise) {
+                $remaining++;
                 $queue->push($promise);
-                $p = $promise->then(
-                    function ($value) use (&$results, &$remaining, $resolve, $index) {
+                $promise->then(
+                    function ($value) use ($aggregate, &$results, &$remaining, $index) {
                         $results[$index] = $value;
-                        $remaining--;
 
-                        if ($remaining === 0) {
-                            $resolve($results);
+                        if (--$remaining === 0 && $aggregate->is(self::PENDING)) {
+                            $aggregate->resolve($results);
                         }
                     },
-                    function ($reason) use ($reject, $queue, &$finish){
-                        $finish = false;
-                        $reject(Helper::reason($reason));
-                        $queue();
+                    function ($reason) use ($aggregate, $queue) {
+                        if ($aggregate->is(self::PENDING)) {
+                            $aggregate->reject(Helper::reason($reason));
+                            $queue();
+                        }
                     }
                 );
 
-                if ($finish || $p->is(self::REJECTED)) {
+                if (!$aggregate->is(self::PENDING)) {
                     break;
                 }
             }
-        }, $queue);
+
+            if (--$remaining === 0 && $aggregate->is(self::PENDING)) {
+                $aggregate->resolve($results);
+            }
+        } catch (Throwable $e) {
+            if ($aggregate->is(self::PENDING)) {
+                $aggregate->reject($e);
+            }
+        }
+
+        return $aggregate;
     }
 
     /**
@@ -563,6 +570,10 @@ final class Promise implements PromiseInterface
     public static function any(iterable $promises): self
     {
         return new self(function (callable $resolve, callable $reject) use ($promises) {
+            $promises = is_array($promises) 
+                ? $promises 
+                : iterator_to_array($promises, false);
+
             $errors = [];
             $remaining = count($promises);
             $finish = false;
@@ -620,14 +631,11 @@ final class Promise implements PromiseInterface
     {
         return new self(function (callable $resolve) use ($promises): void {
             $results = [];
-            $remaining = count($promises);
-
-            if ($remaining === 0) {
-                $resolve([]);
-                return;
-            }
+            // Keep one pending slot until all inputs have been registered.
+            $remaining = 1;
 
             foreach ($promises as $index => $promise) {
+                $remaining++;
                 $promise->then(
                     function ($value) use (&$results, &$remaining, $resolve, $index) {
                         $results[$index] = [
@@ -652,6 +660,10 @@ final class Promise implements PromiseInterface
                         }
                     }
                 );
+            }
+
+            if (--$remaining === 0) {
+                $resolve($results);
             }
         });
     }

@@ -35,11 +35,9 @@ use Luminova\Interface\{
  * view rendering, middleware lifecycle, and HTTP responses. Extend this class
  * to create routable HTTP controllers.
  * 
- * @phpstan-type Types
- *     'html'|'xhtml'|'json'|'text'|'xml'|'js'|'bin'|'css'|'rdf'|'atom'|'rss'|
- *     'png'|'jpeg'|'gif'|'webp'|'svg'|'avif'|'mp3'|'ogg'|'webm'|'mp4'|'txt'
+ * @phpstan-import-type TemplateTypes from \Luminova\Template\View
  * 
- * @template T of Controller
+ * @template T of AbstractController
  *
  * @link https://luminova.ng/docs/0.0.0/abstract-controller-classes/base-http-controllers
  * @link https://luminova.ng/docs/0.0.0/templates/template-view-rendering
@@ -206,7 +204,7 @@ abstract class AbstractController implements RoutableInterface
      * @param string $template View template name or path without extension,
      *                         such as `index` or `user/profile`.
      * @param array<string,mixed> $options Parameters made available to the view template.
-     * @param Types|string $type View content type. Defaults to `View::HTML`.
+     * @param TemplateTypes|string $type View content type. Defaults to `View::HTML`.
      * @param int $status HTTP response status code. Defaults to `200`.
      *
      * @return int `STATUS_SUCCESS` if the view is rendered successfully, or
@@ -350,7 +348,7 @@ abstract class AbstractController implements RoutableInterface
      * @param string $template View template name or path without extension,
      *                         such as `index` or `user/profile`.
      * @param array<string,mixed> $options Parameters made available to the view template.
-     * @param Types|string $type View content type. Defaults to `View::HTML`.
+     * @param TemplateTypes|string $type View content type. Defaults to `View::HTML`.
      * @param int $status HTTP response status code used during rendering. Defaults to `200`.
      *
      * @return string|null The rendered view contents, or `null` if the output is empty.

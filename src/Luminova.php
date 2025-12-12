@@ -65,7 +65,7 @@ final class Luminova
      * 
      * @var string NOVAKIT_VERSION
      */
-    public const NOVAKIT_VERSION = '3.0.0';
+    public const NOVAKIT_VERSION = '3.0.1';
 
     /**
      * Luminova directory parent names.

@@ -516,11 +516,16 @@ final class Encoder
 	public static function resolveCompressionHandler(string $encoding, bool $encoder = true): ?string
 	{
 		$handler = match (strtolower($encoding)) {
-			'gzip', 'x-gzip' => $encoder ? 'gzencode' : 'gzdecode',
-			'deflate'        => $encoder ? 'gzdeflate' : 'gzdecode',
-			'compress'       => $encoder ? 'gzcompress' : 'gzuncompress',
-			'zstd' 			 => $encoder ? 'zstd_compress' : 'zstd_uncompress',
-			'br' 			 => $encoder ? 'brotli_compress' : 'brotli_uncompress',
+			'gzip', 'x-gzip' 
+				=> $encoder ? 'gzencode' : 'gzdecode',
+			'deflate' 
+				=> $encoder ? 'gzdeflate' : 'gzinflate',
+			'compress'       
+				=> $encoder ? 'gzcompress' : 'gzuncompress',
+			'zstd' 			 
+				=> $encoder ? 'zstd_compress' : 'zstd_uncompress',
+			'br' 			 
+				=> $encoder ? 'brotli_compress' : 'brotli_uncompress',
 			default          => null,
 		};
 

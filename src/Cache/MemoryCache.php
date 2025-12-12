@@ -1116,7 +1116,8 @@ final class MemoryCache extends AbstractCache
 
         if(!$enable){
             $this->errorHandler(new CacheException(
-                    'Key scan failed, binary protocol option is enabled on your Memcached instance.'
+                    'Key scan failed, binary protocol 
+                    option is enabled on your Memcached instance.'
                 ), 
                 'scan'
             );

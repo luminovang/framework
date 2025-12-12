@@ -19,7 +19,7 @@
 
 # Development files
 UPDATE.md
-audit.md
+CHANGELOG.md
 CHANGES.md
 composer.lock
 command.phar

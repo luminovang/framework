@@ -65,16 +65,35 @@ class Sitemaps extends AbstractConsole
     private function __generate(): int 
     {
         $config = new \App\Config\Sitemap();
-        $config->maxScan = $this->input->getAnyOption('limit', 'l', $config->maxScan);
-        $config->scanSpeed = $this->input->getAnyOption('delay', 'd', $config->scanSpeed);
-        $config->scanUrlPrefix = $this->input->getAnyOption('prefix', 'p', $config->scanUrlPrefix);
-        $config->changeFrequently = $this->input->getAnyOption('change', 'c', $config->changeFrequently);
-        $config->maxExecutionTime = $this->input->getAnyOption('max-execution', 'e', $config->maxExecutionTime);
+        
+        $config->maxScan = (int) $this->input->getAnyOption('limit', 'l', $config->maxScan);
+        $config->scanSpeed = (int) $this->input->getAnyOption('delay', 'd', $config->scanSpeed);
+        $config->scanUrlPrefix = (string) $this->input->getAnyOption('prefix', 'p', $config->scanUrlPrefix);
+
+        $change = $this->input->getAnyOption('change', 'c', $config->changeFrequently);
+
+        $config->changeFrequently = is_bool($change) 
+            ? $config->changeFrequently 
+            : $change;
+
+        $config->maxExecutionTime = (int) $this->input->getAnyOption('max-execution', 'e', $config->maxExecutionTime);
         $config->includeStaticHtml = (bool) $this->input->getAnyOption('html', 's', $config->includeStaticHtml);
-        $config->linkTreeDescriptionSelector = $this->input->getAnyOption('desc-xpath', 'dx', $config->linkTreeDescriptionSelector);
+
+        $xPath = $this->input->getAnyOption('desc-xpath', 'dx', $config->linkTreeDescriptionSelector);
+
+        $config->linkTreeDescriptionSelector = is_bool($xPath) 
+            ? $config->linkTreeDescriptionSelector 
+            : $xPath;
 
         $url = $this->input->getAnyOption('url', 'u', null);
+        $url = is_bool($url) ? null : $url;
+
         $basename = $this->input->getAnyOption('basename', 'f', 'sitemap.xml');
+        $basename = is_bool($basename) 
+            ? 'sitemap.xml' 
+            : $basename;
+
+        $format = $this->input->getOption('format', null);
 
         $options = [
             'mode' => match(true) {
@@ -84,10 +103,11 @@ class Sitemaps extends AbstractConsole
                     Sitemap::GENERATE_LINK_TREE,
                 default => Sitemap::GENERATE_SITEMAP
             },
-            'treeTemplate' => $this->input->getOption('format', null) ?: null, 
+            'treeTemplate' => (is_bool($format) || empty($format)) ? null : $format, 
             'verbose' => $this->input->getVerbose(default: 3),
             'isDryRun' => $this->input->hasOption('dry-run', 'n'),
-            'ignoreAssets' => $this->input->hasOption('ignore-asset', 'a')
+            'ignoreAssets' => $this->input->hasOption('ignore-assets', 'a')
+                || $this->input->hasOption('ignore-asset')
         ];
 
         if(Sitemap::generate($url, $basename, $config, $options)){

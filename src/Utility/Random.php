@@ -983,7 +983,7 @@ final Class Random
      */
     private static function assertMaxValue(string|int $min, string|int $max): void 
     {
-        if (bccomp($min, $max) > 0) {
+        if (bccomp((string) $min, (string) $max) > 0) {
             throw new InvalidArgumentException(
                 "Minimum value '{$min}' cannot be greater than maximum value '{$max}'."
             );

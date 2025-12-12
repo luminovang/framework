@@ -398,22 +398,18 @@ class DependencyResolver
             return null;
         }
 
-        if(is_object($resolver)){
+        if ($resolver instanceof Closure) {
+            $result = $resolver();
+
+            return is_object($result) ? $result : null;
+        }
+
+        if (is_object($resolver)) {
             return $resolver;
         }
 
-        if($resolver instanceof Closure){
-            $result = $resolver();
-
-            if(is_object($result)){
-                return $result;
-            }
-
-            return null;
-        }
-
-        return class_exists($resolver) 
-            ? new $resolver() 
+        return class_exists($resolver)
+            ? new $resolver()
             : null;
     }
 

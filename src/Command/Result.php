@@ -255,6 +255,8 @@ final class Result
             return $this->lines;
         }
 
-        return $this->lines = ($this->output === '') ? [] : explode("\n", $this->output);
+        return $this->lines = ($this->output === '') 
+            ? [] 
+            : explode("\n", $this->output);
     }
 }

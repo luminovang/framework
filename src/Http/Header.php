@@ -306,7 +306,7 @@ class Header implements LazyObjectInterface, Countable
      */
     public static function getNoCacheHeaders(
         ?string $contentType = null, 
-        ?int $retry = null
+        string|int|null $retry = null
     ): array
     {
         $headers = array_replace(self::getDefault($contentType), [
@@ -517,7 +517,6 @@ class Header implements LazyObjectInterface, Countable
             rejectEmptyOrigin: true
         );
     }
-
 
     /**
      * Retrieve the allowed CORS origin.

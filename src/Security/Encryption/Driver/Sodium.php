@@ -139,7 +139,7 @@ class Sodium implements EncryptionInterface
         try{
             $this->key = sodium_crypto_generichash(
                 $key, 
-                $salt, 
+                (string) $salt, 
                 $length
             );
         }catch(Throwable $e){

@@ -593,9 +593,11 @@ abstract class AbstractTaskScheduler
     protected final function expression(string $interval): self
     {
         self::assertService(__FUNCTION__);
-        self::setInterval(
-            CronInterval::convert($interval, self::getLastTimezone())
-        );
+        self::setInterval(CronInterval::convert(
+            $interval, 
+            timezone: self::getLastTimezone()
+        ));
+        
 
         return $this;
     }
@@ -764,7 +766,7 @@ abstract class AbstractTaskScheduler
      *
      * @return void
      */
-    private final function setWebhook(string $event, string $url): void
+    private function setWebhook(string $event, string $url): void
     {
         if (!Validator::isUrl($url, true, true)) {
             throw new InvalidArgumentException(sprintf(

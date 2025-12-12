@@ -29,26 +29,48 @@ use Luminova\Exceptions\{RuntimeException, Http\RequestException, BadMethodCallE
  * Supports dynamic method resolution for HTTP verbs such as GET, POST, PUT, etc.
  * Use `config()` to set default configuration (e.g., base_uri).
  * 
+ * Use `SharedHttpConfig` for settings intended to work with either built-in
+ * client. For driver-specific settings, use the shape for the active client.
+ * In particular, Guzzle timeouts use seconds and Novio timeouts use milliseconds.
+ *
+ * @phpstan-import-type GuzzleConfig from \Luminova\Http\Client\Guzzle
+ * @phpstan-import-type NovioConfig from \Luminova\Http\Client\Novio
+ * @phpstan-type SharedHttpConfig array{
+ *     base_uri?: string,
+ *     allow_redirects?: bool,
+ *     decode_content?: bool|string,
+ *     form_params?: array<array-key, mixed>,
+ *     headers?: array<string, string|list<string>>,
+ *     http_errors?: bool,
+ *     idn_conversion?: bool|int,
+ *     proxy?: string|array{http?: string, https?: string, no?: list<string>},
+ *     query?: array<array-key, mixed>,
+ *     sink?: string|resource,
+ *     stream?: bool,
+ *     verify?: bool|string
+ * }
+ * @phpstan-type NetworkConfig SharedHttpConfig|GuzzleConfig|NovioConfig
+ *
  * @template T of object
  *
  * ResponseInterface: 
  * 
- * @method static ResponseInterface get(UriInterface|string $url, array $options = [])
- * @method static ResponseInterface put(UriInterface|string $url, array $options = [])
- * @method static ResponseInterface patch(UriInterface|string $url, array $options = [])
- * @method static ResponseInterface delete(UriInterface|string $url, array $options = [])
- * @method static ResponseInterface head(UriInterface|string $url, array $options = [])
- * @method static ResponseInterface options(UriInterface|string $url, array $options = [])
+ * @method static ResponseInterface get(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static ResponseInterface put(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static ResponseInterface patch(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static ResponseInterface delete(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static ResponseInterface head(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static ResponseInterface options(UriInterface|string $url, NetworkConfig $options = [])
  *
  * PromiseInterface:
  * 
- * @method static PromiseInterface getAsync(UriInterface|string $url, array $options = [])
- * @method static PromiseInterface postAsync(UriInterface|string $url, array $options = [])
- * @method static PromiseInterface putAsync(UriInterface|string $url, array $options = [])
- * @method static PromiseInterface patchAsync(UriInterface|string $url, array $options = [])
- * @method static PromiseInterface deleteAsync(UriInterface|string $url, array $options = [])
- * @method static PromiseInterface headAsync(UriInterface|string $url, array $options = [])
- * @method static PromiseInterface optionsAsync(UriInterface|string $url, array $options = [])
+ * @method static PromiseInterface getAsync(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static PromiseInterface postAsync(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static PromiseInterface putAsync(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static PromiseInterface patchAsync(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static PromiseInterface deleteAsync(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static PromiseInterface headAsync(UriInterface|string $url, NetworkConfig $options = [])
+ * @method static PromiseInterface optionsAsync(UriInterface|string $url, NetworkConfig $options = [])
  *
  * @see https://luminova.ng/docs/0.0.0/http-clients/http-clients-network-utility
  */
@@ -71,7 +93,7 @@ final class Network
     /**
      * The network client interface to use.
      * 
-     * @var array<string,mixed> $config
+     * @var NetworkConfig $config
      */
     private static array $config = [];
 
@@ -84,8 +106,7 @@ final class Network
      * Handle dynamic static method calls for HTTP verbs.
      *
      * @param string $method The HTTP method name or async variant.
-     * @param array  $arguments First argument should be the URL or URI if base URL was set using `config`, 
-     *                      second is optional options array.
+     * @param array{0?: UriInterface|string, 1?: NetworkConfig} $arguments URL and optional request options.
      *
      * @return ResponseInterface|PromiseInterface|mixed Response object or a Promise for async requests.
      *
@@ -120,7 +141,7 @@ final class Network
      * It must be called **before** making any network request (especially when using static methods),
      * as the configuration becomes locked after the first usage.
      *
-     * @param array<string,mixed> $config Key-value pairs of request configuration options.
+     * @param NetworkConfig $config Configuration for the client selected by the service kernel.
      * @return void
      *
      * @example - Setting a base URL for all static requests:
@@ -185,7 +206,7 @@ final class Network
      * Sends a GET request to the given URI and returns the server response.
      *
      * @param UriInterface|string $uri The target URI.
-     * @param array<string,mixed> $options Client-specific request options.
+     * @param NetworkConfig $options Request options for the active client.
      *
      * @return ResponseInterface Returns the request response object.
      *
@@ -213,7 +234,7 @@ final class Network
      *
      * @param UriInterface|string $uri Request URI object or URI string.
      * @param string $method HTTP method (GET, POST, etc.).
-     * @param array<string,mixed> $options Client-specific request options.
+     * @param NetworkConfig $options Request options for the active client.
      *
      * @return PromiseInterface Promise resolving to the HTTP response.
      *
@@ -246,7 +267,7 @@ final class Network
      * Sends a POST request to the given URI and returns the server response.
      *
      * @param UriInterface|string $uri Target URI.
-     * @param array<string,mixed> $options Client-specific request options.
+     * @param NetworkConfig $options Request options for the active client.
      *
      * @return ResponseInterface Returns the request response object.
      *
@@ -275,7 +296,7 @@ final class Network
      *
      * @param string $method HTTP method (e.g., GET, POST).
      * @param UriInterface|string $uri Request URI object or URI string.
-     * @param array<string,mixed> $options Client-specific request options.
+     * @param NetworkConfig $options Request options for the active client.
      *
      * @return ResponseInterface Returns the request response object.
      *
@@ -304,7 +325,7 @@ final class Network
      * the server response.
      *
      * @param RequestInterface<T> $request Prepared request instance.
-     * @param array<string,mixed> $options Client-specific request options.
+     * @param NetworkConfig $options Request options for the active client.
      *
      * @return ResponseInterface Returns the request response object.
      *
@@ -328,7 +349,7 @@ final class Network
      * returns a promise that resolves to the response.
      *
      * @param RequestInterface<T> $request Fully configured request instance.
-     * @param array<string,mixed> $options Client-specific request options.
+     * @param NetworkConfig $options Request options for the active client.
      *
      * @return PromiseInterface Promise resolving to the request response.
      */
@@ -348,7 +369,7 @@ final class Network
      *
      * @param string $method HTTP method (GET, POST, etc.).
      * @param UriInterface|string $uri Request URI object or URI string.
-     * @param array<string,mixed> $options Client-specific request options.
+     * @param NetworkConfig $options Request options for the active client.
      *
      * @return PromiseInterface Promise resolving to the request response.
      */
@@ -394,7 +415,7 @@ final class Network
      * Send request from request object.
      * 
      * @param RequestInterface<T> $request
-     * @param array $options
+     * @param NetworkConfig $options Request options for the active client.
      * @param bool $async
      * @param bool $promise
      * 
@@ -503,7 +524,7 @@ final class Network
      * Resolves the dynamic method name and performs the corresponding HTTP request.
      *
      * @param string $method The HTTP method (e.g., 'get', 'post', 'put', etc.)
-     * @param array $arguments Contains URL as first element and optional options array as second.
+     * @param array{0?: UriInterface|string, 1?: NetworkConfig} $arguments URL and optional request options.
      * @param bool $isStatic Flag to indicate static method context.
      *
      * @return mixed Response object or a Promise.

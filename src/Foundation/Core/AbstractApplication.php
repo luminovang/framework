@@ -32,6 +32,10 @@ use Luminova\Exceptions\{ClassException, RuntimeException, BadMethodCallExceptio
  * 
  * @see Kernel::getApplication()
  * 
+ * @phpstan-import-type KernelDefaultServices from \Luminova\Foundation\Core\AbstractKernel
+ * 
+ * @phpstan-import-type KernelServiceResult from \Luminova\Foundation\Core\AbstractKernel
+ * 
  * @phpstan-type Events 
  *      'onStart'|
  *      'onFinish'|
@@ -40,29 +44,6 @@ use Luminova\Exceptions\{ClassException, RuntimeException, BadMethodCallExceptio
  *      'onTerminated'|
  *      'onRouteResolved'|
  *      'shouldHandleErrorShutdown'
- * 
- * @phpstan-type DefaultKernelServices
- *     'http.client'|
- *     'logger'|
- *     'mailer'|
- *     'session'|
- *     'routing'|
- *     'application'|
- *     'memcached'|
- *     'redis'|
- *     'cache'|
- *     'cache.id'|
- *     'app.keys'|
- *     class-string<ClientInterface>|
- *     class-string<HttpClientInterface>|
- *     class-string<LoggerInterface>|
- *     class-string<MailerInterface>|
- *     class-string<SessionInterface>|
- *     class-string<RouterInterface>|
- *     class-string<AbstractApplication>|
- *     class-string<Memcached>|
- *     class-string<Redis>|
- *     class-string<BaseCache>
  *
  * @see https://luminova.ng/docs/0.0.0/foundation-classes/abstract-core-application-class
  */
@@ -400,12 +381,12 @@ abstract class AbstractApplication implements LazyObjectInterface
      * - `redis`        — Redis service.
      * - `cache`        — Cache service.
      *
-     * @param DefaultKernelServices|string|null $service The service identifier,
+     * @param KernelDefaultServices|string|null $service The service identifier,
      *        abstract-class/interface name, or `null` to return the kernel instance.
      * @param bool $shared Whether to reuse a shared instance when supported.
      * @param mixed ...$arguments Arguments passed to the service resolver.
      *
-     * @return Kernel|mixed The resolved service or kernel result.
+     * @return KernelServiceResult|Kernel|mixed The resolved service or kernel result.
      *
      * @throws RuntimeException If the requested service cannot be resolved.
      * @throws ClassException If the service/abstract is not available.

@@ -42,17 +42,22 @@ final class Queue implements InvokableInterface
      *
      * This method can only be invoked once per instance. Subsequent calls are ignored.
      *
+     * @param mixed ...$arguments Arguments are ignored.
+     * 
+     * @return mixed Always return null.
+     * 
      * @internal
      * @inheritdoc
      */
-    public function __invoke(): void
+    public function __invoke(mixed ...$arguments): mixed
     {
         if ($this->invoked) {
-            return;
+            return null;
         }
 
         $this->invoked = true;
         $this->dequeue();
+        return null;
     }
 
     /**
