@@ -19,7 +19,7 @@ use \SessionHandlerInterface;
 use Luminova\Utility\Encoder;
 use Luminova\Exceptions\RuntimeException;
 
-abstract class SessionHandler implements SessionHandlerInterface, SessionIdInterface
+abstract class AbstractSessionHandler implements SessionHandlerInterface, SessionIdInterface
 {
     /**
      * Computed session ID length.
@@ -87,7 +87,7 @@ abstract class SessionHandler implements SessionHandlerInterface, SessionIdInter
     /**
      * Set session configuration.
      * 
-     * @param Session<\Luminova\Config\Configuration> $config The session configuration object.
+     * @param Session<\Luminova\Base\AbstractConfig> $config The session configuration object.
      * 
      * @return void
      */

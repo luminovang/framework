@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 namespace Luminova\Sessions\Managers;
 
-use Luminova\Config\Configuration;
+use Luminova\Base\AbstractConfig;
 use Luminova\Exceptions\JsonException;
 use Luminova\Interface\SessionManagerInterface;
 use Luminova\Exceptions\InvalidArgumentException;
@@ -26,9 +26,9 @@ abstract class AbstractManager implements SessionManagerInterface
     /**
      * Cookie config. 
      * 
-     * @var Configuration $config
+     * @var AbstractConfig $config
      */
-    protected ?Configuration $config = null;
+    protected ?AbstractConfig $config = null;
 
     /**
      * The session storage namespace.
@@ -45,7 +45,7 @@ abstract class AbstractManager implements SessionManagerInterface
     /**
      * {@inheritdoc}
      */
-    public function setConfig(Configuration $config): void
+    public function setConfig(AbstractConfig $config): void
     {
         $this->config = $config;
     }

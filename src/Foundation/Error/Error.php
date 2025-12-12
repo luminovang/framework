@@ -13,17 +13,20 @@ namespace Luminova\Foundation\Error;
 
 use \Throwable;
 use \App\Kernel;
+use Luminova\Boot;
 use Luminova\Runtime;
 use Luminova\Luminova;
+use App\Config\Security;
 use Luminova\Config\Env;
 use Luminova\Http\Header;
 use Luminova\Utility\Text;
 use Luminova\Logger\Logger;
 use Luminova\Routing\Router;
 use Luminova\Debugger\Tracer;
+use Luminova\Http\HttpStatus;
 use Luminova\Command\Terminal;
+use Luminova\Template\Response;
 use Luminova\Exceptions\ErrorCode;
-use function Luminova\Funcs\response;
 use Luminova\Exceptions\{ErrorException, RuntimeException, LuminovaException};
 
 final class Error
@@ -107,7 +110,7 @@ final class Error
      * When no error is supplied, it invokes the application `onShutdown()` lifecycle
      * hook to allow final cleanup and resource management.
      *
-     * When an error is detected, it invokes `onErrorShutdown()` unless shutdown is
+     * When an error is detected, it invokes `shouldHandleErrorShutdown()` unless shutdown is
      * forced. The application can either allow Luminova to continue its default
      * error handling or take full control of the shutdown process.
      *
@@ -115,7 +118,7 @@ final class Error
      * - Prevents recursive shutdown handling.
      * - Retrieves the last PHP error using `error_get_last()` when no error is supplied.
      * - Invokes `onShutdown()` during normal shutdown.
-     * - Invokes `onErrorShutdown()` when shutdown is caused by an error, unless forced.
+     * - Invokes `shouldHandleErrorShutdown()` when shutdown is caused by an error, unless forced.
      * - Allows the application to take over error shutdown handling.
      * - Displays fatal errors or prints error information when appropriate.
      * - Logs errors when required.
@@ -148,13 +151,19 @@ final class Error
         self::$handlingShutdown = true;
 
         // Handle normal application shutdown.
-        if ($error === null || !isset($error['type'], $error['message'])) {
+        if (
+            $error === null 
+            || !isset($error['type'], $error['message'])
+        ) {
             self::shouldShutdown();
             return;
         }
 
         // Allow the application to intercept error shutdown.
-        if (!($error['force'] ?? false) && !self::shouldShutdown($error)) {
+        if (
+            !($error['force'] ?? false) 
+            && !self::shouldShutdown($error)
+        ) {
             return;
         }
 
@@ -247,12 +256,34 @@ final class Error
      * request type, and application boot state.
      *
      * @param Throwable|LuminovaException<Throwable> $error The error or message to display.
-     * @param int              $status HTTP status code for the response.
+     * @param int $status HTTP status code for the response.
      *
      * @return never
      */
     public static function display(Throwable $error, int $status = 500): never
     {
+        $willShowTracer = Runtime::getConstantValue('SHOW_DEBUG_BACKTRACE');
+
+        // Set the PHP error backtrace when tracing is enabled.
+        if ($willShowTracer) {
+            Runtime::setLastBacktrace(debug_backtrace(), true);
+        }
+
+        if(Runtime::isCommand()){
+            Terminal::init();
+            Terminal::exception($error);
+            exit(1);
+        }
+        
+        if(!Router::isApiRequest(true)){
+            self::render(
+                Boot::resolveErrorTemplate('errors.php') 
+                    ?? __DIR__ . '/Templates/errors.php',
+                $error,
+                $status
+            );
+        }
+
         $display = Runtime::tryGetIniValue('display_errors');
         $startup = Runtime::tryGetIniValue('display_startup_errors');
 
@@ -260,45 +291,117 @@ final class Error
         Runtime::trySetIniValue('display_startup_errors', '0');
 
         try{
-            // Set the PHP error backtrace when tracing is enabled.
-            if (Runtime::getConstantValue('SHOW_DEBUG_BACKTRACE')) {
-                Runtime::setLastBacktrace(debug_backtrace(), true);
-            }
-
-            if(Runtime::isCommand()){
-                Terminal::init();
-                Terminal::exception($error);
-                exit(1);
-            }
-
-            if(Router::isApiRequest(true)){
-                response()->json(self::getApiErrorResponse($error));
-                exit(1);
-            }
-
             $isProduction = Runtime::isProduction();
+            $response = self::toArray($error, $isProduction);
 
-            if(!$isProduction){
-                $template = __DIR__ . '/Templates/errors.php';
+            if (
+                $isProduction 
+                || !$willShowTracer
+            ) {
+                unset($response['trace'], $response['previous']);
+            }
 
-                if (@is_file($template)) {
-                    Header::sendNoCacheHeaders($status);
-                    Runtime::cleanOutputBuffers('all');
+            Response::create()
+                ->setStatus($status)
+                ->setHeaders(Header::getNoCacheHeaders(retry: 60))
+                ->json($response);
+        } finally {
+            if($display !== false){
+                Runtime::trySetIniValue('display_errors', $display);
+            }
 
-                    include_once $template;
-                    exit(1);
+            if($startup !== false){
+                Runtime::trySetIniValue('display_startup_errors', $startup);
+            }
+        }
+
+        exit(1);
+    }
+
+    /**
+     * Renders an error response using the specified error template.
+     *
+     * Temporarily disables PHP error display, clears existing output buffers,
+     * and prepares the HTTP response with no-cache headers. If the specified
+     * template is a file, delegates rendering to the framework's default
+     * error handler. Otherwise, includes the custom template with the supplied
+     * options extracted into its local scope.
+     *
+     * Restores the previous PHP error display settings after rendering and
+     * terminates execution with exit code 1.
+     *
+     * @param string $fullPath Absolute path to the error template file.
+     * @param Throwable $error The exception or error being handled.
+     * @param int $status The HTTP response status code (default: 500).
+     * @param ?string $description Optional error description. Defaults to the
+     *                             exception message.
+     * @param array $options Additional variables to make available to the
+     *                        custom error template.
+     *
+     * @return never
+     *
+     * @example - Example 1: Render a custom error template
+     * ```php
+     * Error::render(
+     *     APP_ROOT . '/resources/errors/500.php',
+     *     $error,
+     *     500,
+     *     'An unexpected error occurred.',
+     *     ['requestId' => 'abc123']
+     * );
+     * ```
+     *
+     * @example - Example 2: Render a default error response
+     * ```php
+     * Error::render(
+     *     APP_ROOT . '/resources/errors/404.php',
+     *     $error,
+     *     404,
+     *     'The requested resource was not found.'
+     * );
+     * ```
+     */
+    public static function render(
+        string $fullPath, 
+        Throwable $error,
+        int $status = 500, 
+        ?string $description = null,
+        array $options = [], 
+    ): never 
+    {
+        $display = Runtime::tryGetIniValue('display_errors');
+        $startup = Runtime::tryGetIniValue('display_startup_errors');
+
+        Runtime::trySetIniValue('display_errors', '0');
+        Runtime::trySetIniValue('display_startup_errors', '0');
+
+        Runtime::cleanOutputBuffers('all');
+
+        $title = "{$status} " . HttpStatus::phrase($status);
+
+        try{
+            if(@is_file($fullPath)){
+                Header::sendNoCacheHeaders($status, retry: 60);
+
+                if ($options !== []) {
+                    extract($options, EXTR_PREFIX_SAME, '_');
                 }
 
-                $message = ($error instanceof LuminovaException) 
-                    ? $error->getDescription() : $error->getMessage();
-            } else{
-                $message = 'Something went wrong, check your server error logs for more details.';
+                include_once $fullPath;
+                exit(1);
             }
+
+            $description ??= '';
+            $description .= '<br/>';
+            $description .= Runtime::isProduction() 
+                ? self::sanitize($error->getMessage())
+                : $error->getMessage();
 
             Luminova::terminate(
                 $status,
-                $message,
-                retry: 60
+                $description,
+                $title,
+                60
             );
         } finally {
             if($display !== false){
@@ -384,7 +487,7 @@ final class Error
         throw new ErrorException(
             message: $message,
             code: $code,
-            file: $file,
+            filename: $file,
             line: $line
         );
     }
@@ -403,10 +506,10 @@ final class Error
      *
      * The message supports sprintf-style placeholders and optional version tagging.
      *
-     * @param string $message Deprecation message (supports sprintf placeholders).
-     * @param string $since Version when the feature was deprecated (e.g. "1.5.0").
+     * @param string $message Deprecation message (supports sprintf format).
+     * @param string|null $since Version when the feature was deprecated (e.g. "1.5.0").
      * @param array|null $arguments Values used to replace placeholders in the message.
-     * @param int $mode Dispatch mode (0=log, 1=terminate, 2=exception, default=warning).
+     * @param int|0|1|2|3 $mode Display mode (0=log, 1=terminate, 2=exception, default=warning).
      *
      * @return bool True if the deprecation was logged or a warning was triggered.
      * @throws ErrorException When mode 1 (strict exception mode) is used.
@@ -427,12 +530,12 @@ final class Error
      */
     public static function deprecate(
         string $message,
-        string $since = '',
+        ?string $since = null,
         ?array $arguments = null,
         int $mode = 0
     ): bool
     {
-        if ($since !== '') {
+        if ($since !== null && $since !== '') {
             $message .= " (since {$since})";
         }
 
@@ -445,7 +548,11 @@ final class Error
         }
 
         if($mode === 1){
-            Luminova::terminate(502, $message);
+            Luminova::terminate(
+                502, 
+                $message, 
+                hookOnTerminated: false
+            );
             return true;
         }
 
@@ -464,45 +571,86 @@ final class Error
     }
 
     /**
-     * Sanitizes an error message by removing environment-specific and diagnostic details.
+     * Masks sensitive information in log messages.
      *
-     * Removes internal paths, stack trace output, PHP file locations, and exception
-     * suffixes to keep only the readable error message.
+     * Detects configured credentials, authentication tokens, private keys,
+     * database credentials, and other sensitive values. Preserves the
+     * original key and separator while replacing values with asterisks.
      *
-     * The sanitization removes:
-     * - Application root paths
-     * - PHP file references with line numbers
-     * - Stack trace sections
-     * - "thrown in" exception location suffixes
+     * @param string $message The log message to sanitize.
      *
-     * @param string $message Raw error or exception message.
+     * @return string The message with sensitive values masked.
      *
-     * @return string Cleaned error message.
+     * @see Security::$maskErrorMessageCredentials
      */
-    public static function sanitizeExceptionMessage(string $message): string
+    public static function mask(string $message): string
+    {
+        static $pattern = null;
+
+        if ($pattern === null) {
+            $configured = property_exists(
+                Security::class,
+                'maskErrorMessageCredentials'
+            ) && is_array(Security::$maskErrorMessageCredentials)
+                ? Security::$maskErrorMessageCredentials
+                : [];
+
+            $keys = array_unique(array_filter(
+                array_merge($configured, [
+                    'password', 'passwd', 'pass', 'pwd',
+                    'secret', 'credential', 'credentials',
+                    'authorization', 'auth', 'token',
+                ]),
+                static fn($key): bool => is_string($key) && $key !== ''
+            ));
+
+            usort($keys, static fn($a, $b): int => strlen($b) <=> strlen($a));
+
+            $pattern = ($keys === [])
+                ? false
+                : '/(["\']?(?:' . implode('|', array_map(
+                    static fn(string $key): string => preg_quote($key, '/'),
+                    $keys
+                )) . ')["\']?)(\s*[=:]\s*)(?:"[^"]*"|\'[^\']*\'|[^\s,;]+)/i';
+        }
+
+        if ($pattern === false) {
+            return $message;
+        }
+
+        return preg_replace($pattern, '$1$2********', $message) ?? $message;
+    }
+
+    /**
+     * Sanitizes an error message by removing sensitive information and
+     * environment-specific diagnostic details.
+     *
+     * Removes application root paths, masks sensitive values, and strips
+     * stack traces and PHP exception location suffixes.
+     *
+     * @param string $message The raw error or exception message.
+     *
+     * @return string The sanitized error message.
+     */
+    public static function sanitize(string $message): string
     {
         if (defined('APP_ROOT') && APP_ROOT !== '') {
             $message = str_replace(APP_ROOT, '', $message);
         }
 
-        // clear error file+line
-        // $message = preg_replace(
-        //    '#\b(?:in\s+)?[^\s]+\.php(?::\d+|\s+on\s+line\s+\d+)\b#i',
-        //    '',
-        //    $message
-        //);
+        // Mask sensitive configuration values.
+        $message = self::mask($message);
 
-        // Remove stack trace section.
+        // Remove stack trace and exception location details.
         $message = Text::before($message, 'Stack trace:');
 
-        // Remove PHP file location suffix.
+        // Remove trailing PHP file references.
         $message = preg_replace(
             '#\s*(?:in\s+)?[^\s]+\.php(?::\d+|\s+on\s+line\s+\d+)\s*$#i',
             '',
             $message
         );
 
-        // Remove exception location suffix.
         $message = Text::before($message, 'thrown in');
 
         return trim($message);
@@ -680,7 +828,7 @@ final class Error
      * During normal shutdown, invokes `onShutdown()` to allow the application
      * to perform final cleanup.
      *
-     * During error shutdown, invokes `onErrorShutdown()` and uses its return
+     * During error shutdown, invokes `shouldHandleErrorShutdown()` and uses its return
      * value to determine whether Luminova should continue its default error
      * handling.
      *
@@ -704,18 +852,15 @@ final class Error
     private static function shouldShutdown(?array $error = null): bool
     {
         try {
-            /**
-             * @var \Luminova\Foundation\Core\Application $app
-             */
-            $app = Kernel::resolve(Kernel::SERVICE_APPLICATION, shared: true);
-
             if ($error === null) {
-                $app->trigger('onShutdown');
+                Kernel::resolve(Kernel::SERVICE_APPLICATION, shared: true)
+                    ->trigger('onShutdown');
 
                 return true;
             }
 
-            return $app->trigger('onErrorShutdown', $error) !== false;
+            return Kernel::resolve(Kernel::SERVICE_APPLICATION, shared: true)
+                ->trigger('shouldHandleErrorShutdown', $error) !== false;
         } catch (Throwable $e) {
             if ($error === null) {
                 return true;
@@ -801,7 +946,7 @@ final class Error
     {
         $path = APP_BASE_PATH . '/writeable/logs/';
 
-        if (defined('BOOT_WARMUP_STARTED')) {
+        if (defined('APP_BOOT_WARMUP_COMPLETED')) {
             if (Logger::tryDispatch($level, $message, $context)) {
                 return true;
             }
@@ -841,52 +986,55 @@ final class Error
     }
 
     /**
-     * Builds a standardized API error response.
+     * Converts an exception or error into a standardized array representation.
      *
-     * Luminova exceptions use their descriptive name and description.
-     * Other exceptions fall back to their class name and exception message.
-     * Detailed error information is only included outside production.
+     * Luminova exceptions use their error code, descriptive name, and custom
+     * backtrace. Other exceptions use their PHP error code, mapped error name,
+     * exception message, and native stack trace.
      *
-     * @param Throwable|LuminovaException $error The exception or error being handled.
+     * When filtering is enabled, Luminova exception descriptions are used instead
+     * of raw messages, and file paths are converted to display-friendly paths.
+     * Previous exceptions are recursively converted using the same filter option.
      *
-     * @return array<string, mixed> Returns the formatted API error response.
+     * @param LuminovaException|Throwable|null $e The exception or error to convert.
+     * @param bool $sanitize Whether to sanitize exception messages and file paths.
+     *
+     * @return array{
+     *     code: string|int,
+     *     title: string,
+     *     class: class-string,
+     *     message: string,
+     *     file: string,
+     *     line: int,
+     *     trace: array,
+     *     previous: array
+     * } Returns the formatted exception details, or an empty array if no exception is provided.
      */
-    public static function getApiErrorResponse(Throwable $error): array
+    public static function toArray(?Throwable $e, bool $sanitize = false): array
     {
-        $isLuminova = $error instanceof LuminovaException;
+        if ($e === null) {
+            return [];
+        }
 
-        $body = [
-            'code'    => $error->getCode(),
-            'title'   => $isLuminova 
-                ? $error->getName() 
-                : ErrorCode::getName($error->getCode()),
-            'message' => 'Something went wrong, please check your server error logs for more details.',
+        $isLuminova = $e instanceof LuminovaException;
+
+        return [
+            'code' => $isLuminova
+                ? $e->getErrorCode()
+                : $e->getCode(),
+            'title' => ErrorCode::getName($e->getCode()),
+            'class' => $e::class,
+            'message' => $sanitize
+                ? self::sanitize($e->getMessage())
+                : $e->getMessage(),
+            'file' => $sanitize
+                ? Luminova::toDisplayPath($e->getFile())
+                : $e->getFile(),
+            'line' => $e->getLine(),
+            'trace' => $isLuminova
+                ? $e->getBacktrace()
+                : $e->getTrace(),
+            'previous' => self::toArray($e->getPrevious(), $sanitize),
         ];
-
-        if (!defined('IS_ENV_REGISTERED')) {
-            return $body;
-        }
-
-        if (PRODUCTION) {
-            return $body;
-        }
-
-        $body['message'] = $isLuminova 
-            ? $error->getDescription() : $error->getMessage();
-        $body['file'] = $error->getFile();
-        $body['line'] = $error->getLine();
-
-        if (SHOW_DEBUG_BACKTRACE) {
-            $body['trace'] = $isLuminova
-                ? $error->getBacktrace()
-                : $error->getTrace();
-        }
-    
-        $body['environment'] = [
-            'php_version' => PHP_VERSION,
-            'version'     => Luminova::VERSION
-        ];
-
-        return $body;
     }
 }

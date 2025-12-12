@@ -36,11 +36,11 @@ final class Group
      * ```php
      * namespace App\Controllers\Cli;
      * 
-     * use Luminova\Base\Command;
+     * use Luminova\Base\Cli\AbstractController;
      * use Luminova\Attributes\Group;
      *
      * #[Group(name: 'foo')]
-     * class CommandController extends Command {
+     * class Command extends AbstractController {
      *      // Must match the group name
      *      protected string $group = 'foo';
      *

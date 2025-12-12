@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 namespace Luminova\Interface;
 
-use Luminova\Config\Configuration;
+use Luminova\Base\AbstractConfig;
 use Luminova\Exceptions\JsonException;
 use Luminova\Exceptions\RuntimeException;
 use Luminova\Exceptions\InvalidArgumentException;
@@ -60,9 +60,9 @@ interface SessionManagerInterface
     /**
      * Set session configuration object.
      *
-     * @param Configuration<\App\Config\Session> $config Session configuration.
+     * @param \App\Config\Session<AbstractConfig> $config Session configuration.
      */
-    public function setConfig(Configuration $config): void;
+    public function setConfig(AbstractConfig $config): void;
 
     /**
      * Set the session storage name used to store and retrieve session items.

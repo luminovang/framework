@@ -15,6 +15,56 @@ use Luminova\Exceptions\InvalidArgumentException;
 
 final class Validator
 {
+    /**
+	 * Verify that an identifier was generated from the given source value.
+	 *
+	 * This method regenerates the deterministic identifier using the same
+	 * generation parameters and performs a timing-safe comparison against the
+	 * provided identifier.
+	 *
+	 * It first validates the identifier format to quickly reject malformed
+	 * values before performing the hash comparison.
+	 *
+	 * @param string $from Original value used when generating the identifier.
+	 * @param string $identifier Identifier value to verify.
+	 * @param int $length Maximum identifier length including formatting separators.
+	 * @param int $group Number of characters per group when formatting the identifier.
+	 * @param string $algo Hash algorithm used during generation.
+	 *
+	 * @return bool Returns true when the identifier matches the generated value,
+	 *              otherwise false.
+	 *
+	 * @example - Example:
+	 * ```php
+	 * $id = Validator::identifier('order-1001');
+	 *
+	 * Validator::isIdentifier('order-1001', $id);
+	 * // true
+	 *
+	 * Validator::isIdentifier('order-1002', $id);
+	 * // false
+	 * ```
+	 */
+	public static function isIdentifier(
+		string $from,
+		string $identifier,
+		int $length = 23,
+		int $group = 5,
+		string $algo = 'sha256'
+	): bool
+	{
+		$from = trim($from);
+
+		if (!self::isIdentifierFormat($identifier)) {
+			return false;
+		}
+
+		return hash_equals(
+			Random::identifier($from, $length, $group, $algo),
+			strtoupper($identifier)
+		);
+	}
+
 	/**
 	 * Validate an email address with optional IDN support and domain rejection.
 	 *
@@ -535,4 +585,34 @@ final class Validator
 
         return $value >= -$limit && $value <= $limit;
     }
+
+    /**
+	 * Check whether an identifier matches the expected format.
+	 *
+	 * This method only validates the structure of the identifier and does not
+	 * verify that it was generated from a specific source value.
+	 *
+	 * It is useful for input validation before processing identifiers received
+	 * from external sources.
+	 *
+	 * @param string $identifier Identifier value to validate.
+	 * @param int $group Number of characters expected per group. Set to `0` or
+	 *                    less when validating an ungrouped identifier.
+	 *
+	 * @return bool Returns true when the identifier format is valid, otherwise false.
+	 */
+	private static function isIdentifierFormat(
+		string $identifier,
+		int $group = 5
+	): bool
+	{
+		if ($group <= 0) {
+			return ctype_alnum($identifier);
+		}
+
+		return (bool) preg_match(
+			'/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/',
+			strtoupper($identifier)
+		);
+	}
 }

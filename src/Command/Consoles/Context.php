@@ -14,9 +14,9 @@ namespace Luminova\Command\Consoles;
 use Luminova\Runtime;
 use Luminova\Luminova;
 use Luminova\Config\Env;
-use Luminova\Base\Console;
 use Luminova\Command\Terminal;
 use Luminova\Storage\Filesystem;
+use Luminova\Base\Cli\AbstractConsole;
 use Luminova\Attributes\Internal\Compiler;
 use function Luminova\Funcs\{
     camel_case,
@@ -24,7 +24,7 @@ use function Luminova\Funcs\{
     has_uppercase
 };
 
-class Context extends Console 
+class Context extends AbstractConsole 
 {
     /**
      * {@inheritdoc}
@@ -103,7 +103,7 @@ class Context extends Console
         $handler = <<<PHP
         <?php 
         use Luminova\Routing\Router;
-        /** @var \Luminova\Foundation\Core\Application \$app */
+        /** @var \Luminova\Foundation\Core\AbstractApplication \$app */
         
         Router::get('/', '$controller');
         PHP;
@@ -190,7 +190,7 @@ class Context extends Console
         $collector = (new Compiler(isHmvc: $isHmvc))
             ->export($isHmvc ? 'app/Modules' : 'app/Controllers');
 
-        $head = "<?php\nuse Luminova\Routing\Router;\n/** @var \Luminova\Routing\Router \$router */\n/** @var \Luminova\Foundation\Core\Application \$app */\n\n";
+        $head = "<?php\nuse Luminova\Routing\Router;\n/** @var \Luminova\Routing\Router \$router */\n/** @var \Luminova\Foundation\Core\AbstractApplication \$app */\n\n";
         $httpContents = '';
         $apiContents = '';
         $cliContents = '';
@@ -236,8 +236,8 @@ class Context extends Console
                             }
                         }elseif($ctx === 'api' || $ctx === $apiPrefix){
                             $pattern = $hasGroup 
-                                ? substr($line['pattern'], strlen("/$apiPrefix/" . $group)) 
-                                : ltrim($line['pattern'], "$apiPrefix/");
+                                ? substr($line['pattern'], strlen("/{$apiPrefix}/{$group}")) 
+                                : ltrim($line['pattern'], "{$apiPrefix}/");
                             $pattern = '/' . trim($pattern, '/');
                             $apiContents .= ($hasGroup ? '   ' : '');
 

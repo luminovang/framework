@@ -16,7 +16,7 @@ use \JsonSerializable;
 use \ReflectionMethod;
 use \ReflectionFunction;
 use \ReflectionNamedType;
-use Luminova\Interface\Arrayable;
+use Luminova\Interface\ArrayableInterface;
 use Luminova\Interface\LazyObjectInterface;
 use Luminova\Exceptions\{LogicException, RuntimeException};
 
@@ -171,7 +171,10 @@ trait LazyDynamicTrait
     {
         $object = $this->getHydratedLazyObject(true);
 
-        if (($object instanceof JsonSerializable) || ($object instanceof Arrayable)) {
+        if (
+            ($object instanceof JsonSerializable) 
+            || ($object instanceof ArrayableInterface)
+        ) {
             return $object->jsonSerialize();
         }
 

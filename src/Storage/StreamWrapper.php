@@ -13,9 +13,10 @@ declare(strict_types=1);
 namespace Luminova\Storage;
 
 use function Luminova\Funcs\make_dir;
+use Luminova\Base\AbstractStreamWrapper;
 use Luminova\Exceptions\{ErrorCode, RuntimeException};
 
-class StreamWrapper 
+class StreamWrapper extends AbstractStreamWrapper
 {
     /**
      * The full path of the file or directory, excluding the scheme.
@@ -60,81 +61,30 @@ class StreamWrapper
     private static int $dirIndex = 0;
 
     /**
-     * Stream context passed to this wrapper.
-     * 
-     * @var mixed|null $context
-     */
-    public $context = null;
-
-    /**
-     * Stream wrapper constructor.
-    */
-    public function __construct(){}
-
-
-    /**
-     * Registers this stream wrapper for a given scheme.
-     *
-     * @param string $scheme The scheme to register.
-     * 
-     * @return bool Return true on success, false on failure.
+     * {@inheritDoc}
      */
     public static function register(string $scheme): bool
     {
-        $removed = true;
-        if (in_array($scheme, stream_get_wrappers())) {
-            $removed = self::unregister($scheme);
+        if(!parent::register($scheme)){
+            return false;
         }
 
-        if($removed && stream_wrapper_register($scheme, self::class)){
-            self::$schemes[$scheme] = $scheme;
-            self::$dirEntries = null;
-            self::$dirIndex = 0;
-            return true;
-        }
-
-        return false;
+        self::$schemes[$scheme] = $scheme;
+        self::$dirEntries = null;
+        self::$dirIndex = 0;
+        return true;
     }
 
     /**
-     * Unregister this stream wrapper for a given scheme.
-     *
-     * @param string $scheme The scheme to unregister.
-     * 
-     * @return bool Return true on success, false on failure.
+     * {@inheritDoc}
      */
-    public static function unregister(string $scheme): bool
+    public function stream_open(string $path, string $mode, int $options = 0, ?string &$openedPath = null): bool 
     {
-        return stream_wrapper_unregister($scheme);
-    }
+        $scheme = self::scheme($path);
 
-    /**
-     * Restores the stream wrapper for a previously registered scheme.
-     *
-     * @param string $scheme The scheme to restore.
-     * 
-     * @return bool Return true on success, false on failure.
-     */
-    public static function restore(string $scheme): bool
-    {
-        return stream_wrapper_restore($scheme);
-    }
-
-    /**
-     * Opens a stream for reading or writing.
-     *
-     * @param string $path The path to the resource.
-     * @param string $mode The mode in which to open the stream.
-     * @param int $options Stream options.
-     * @param string &$opened_path Output parameter to hold the opened path.
-     * 
-     * @return bool Return true on success, false on failure.
-     */
-    public function stream_open(string $path, string $mode, $options, &$opened_path): bool 
-    {
-        if (preg_match('#^(?<scheme>[^:]+)://(?<fullpath>.+)$#', $path, $matches)) {
-            $this->scheme = $matches['scheme'];
-            $this->fullPath = $matches['fullpath'];
+        if ($scheme !== false) {
+            $this->scheme = $scheme['protocol'];
+            $this->fullPath = $scheme['uri'];
         } 
 
         if (!isset(self::$schemes[$this->scheme])) {
@@ -142,13 +92,15 @@ class StreamWrapper
         }
 
         $directory = dirname($this->fullPath);
+
         if (!is_dir($directory) && !make_dir($directory, 0755)) {
             return false;
         }
 
         $this->resource = fopen($this->fullPath, $mode);
+
         if ($this->resource) {
-            $opened_path = $this->fullPath; 
+            $openedPath = $this->fullPath; 
             return true; 
         }
 
@@ -156,45 +108,35 @@ class StreamWrapper
     }
 
     /**
-     * Reads data from the open stream.
-     *
-     * @param int $count The number of bytes to read.
+     * {@inheritDoc}
      * 
-     * @return string The data read from the stream.
      * @throws RuntimeException Throws if no resource is found.
      */
     public function stream_read(int $count): string 
     {
         $read = $this->call('fread', $count);
+
         return ($read === false) 
             ? ''
             : $read;
     }
 
     /**
-     * Writes data to the open stream.
-     *
-     * @param string $data The data to write.
-     * @param int|null $length Optional length of data to write.
+     * {@inheritDoc}
      * 
-     * @return int The number of bytes written.
      * @throws RuntimeException Throws if no resource is found.
      */
-    public function stream_write(string $data, ?int $length = null): int 
+    public function stream_write(string $data): int 
     {
-        $write = $this->call('fwrite', $data, $length);
+        $write = $this->call('fwrite', $data);
         return ($write === false) 
             ? 0 
             : $write;
     }
 
     /**
-     * Seek to a specific point in the stream.
+     * {@inheritDoc}
      * 
-     * @param int $offset The offset to seek to
-     * @param int $whence SEEK_SET, SEEK_CUR, or SEEK_END.
-     * 
-     * @return bool
      * @throws RuntimeException Throws if no resource is found.
      */
     public function stream_seek(int $offset, int $whence = SEEK_SET): bool 
@@ -206,9 +148,8 @@ class StreamWrapper
     }
 
     /**
-     * Get the current position in the stream.
+     * {@inheritDoc}
      * 
-     * @return int
      * @throws RuntimeException Throws if no resource is found.
      */
     public function stream_tell(): int 
@@ -220,9 +161,8 @@ class StreamWrapper
     }
 
     /**
-     * Close the stream.
+     * {@inheritDoc}
      * 
-     * @return void
      * @throws RuntimeException Throws if no resource is found.
      */
     public function stream_close(): void 
@@ -231,9 +171,8 @@ class StreamWrapper
     }
 
     /**
-     * Check if end of file is reached.
+     * {@inheritDoc}
      * 
-     * @return bool Return true if end of file.
      * @throws RuntimeException Throws if no resource is found.
      */
     public function stream_eof(): bool 
@@ -242,40 +181,35 @@ class StreamWrapper
     }
 
     /**
-     * Stat method to support file functions like `filesize`.
+     * {@inheritDoc}
      * 
-     * @return array Return file information.
      * @throws RuntimeException Throws if no resource is found.
      */
     public function stream_stat(): array 
     {
         $stat = $this->call('fstat');
+
         return ($stat === false) 
             ? []
             : $stat;
     }
 
     /**
-     * Flushes the output to the underlying storage, ensuring any buffered data is written.
-     *
-     * @return bool Return true on successful flush, false on failure.
+     * {@inheritDoc}
+     * 
      * @throws RuntimeException Throws if no resource is found.
      */
     public function stream_flush(): bool 
     {
-        return $this->call('fflush');
+        return (bool) $this->call('fflush');
     }
 
     /**
-     * Deletes a file at the specified path.
-     *
-     * @param string $path The path to the file.
-     * 
-     * @return bool Return true on success, false on failure.
+     * {@inheritDoc}
      */
     public function unlink(string $path): bool 
     {
-        if (!$this->setLocalContext($path)){
+        if (!$this->setLocalUriPath($path)){
             return false;
         }
 
@@ -287,71 +221,53 @@ class StreamWrapper
     }
 
     /**
-     * Renames a file or directory.
-     *
-     * @param string $from The current path.
-     * @param string $to The new path.
-     * 
-     * @return bool Return true on success, false on failure.
+     * {@inheritDoc}
      */
     public function rename(string $from, string $to): bool
     {
-        $external = $this->setExternalContext($to);
+        $scheme = self::scheme($to);
 
-        if (!$this->setLocalContext($from) || !$external){
+        if ($scheme === false || !$this->setLocalUriPath($from)){
             return false;
         }
 
-        return rename($this->fullPath, $external['fullpath']);
+        return rename($this->fullPath, $scheme['uri']);
     }
 
     /**
-     * Creates a directory at the specified path with given permissions.
-     *
-     * @param string $path The path where the directory will be created.
-     * @param int $permissions The permissions for the new directory, (default: `0775`).
-     * @param bool $recursive Whether to create directories recursively if needed, default is false.
-     * 
-     * @return bool Return true on success, false on failure.
+     * {@inheritDoc}
      */
-    public function mkdir(string $path, int $permissions = 0775, bool $recursive = false): bool
+    public function mkdir(string $path, int $mode = 0775, int $options = 0): bool
     {
-        if (!$this->setLocalContext($path)){
+        $recursive = (bool) ($options & STREAM_MKDIR_RECURSIVE);
+
+        if (!$this->setLocalUriPath($path) || is_dir($path)){
             return false;
         }
-  
-        return mkdir($this->fullPath, $permissions, $recursive);
+
+        return mkdir($this->fullPath, $mode, $recursive);
     }
-    
+        
     /**
-     * Copies a file from a source path to a destination path.
-     *
-     * @param string $from The source file path to copy from.
-     * @param string $to The destination file path to copy to.
-     * 
-     * @return bool Return true if the file was successfully copied, false otherwise.
+     * {@inheritDoc}
      */
     public function copy(string $from, string $to): bool
     {
-        $external = $this->setExternalContext($to);
+        $scheme = self::scheme($to);
 
-        if (!$this->setLocalContext($from) || !$external){
+        if ($scheme === false || !$this->setLocalUriPath($from)){
             return false;
         }
 
-        return copy($this->fullPath, $external['fullpath']);
+        return copy($this->fullPath, $scheme['uri']);
     }
 
     /**
-     * Removes a directory at the specified path.
-     *
-     * @param string $path  The path of the directory to be removed.
-     * 
-     * @return bool Return true if the directory was successfully removed, false otherwise.
+     * {@inheritDoc}
      */
-    public function rmdir(string $path): bool
+    public function rmdir(string $path, int $options = 0): bool
     {
-        if (!$this->setLocalContext($path)){
+        if (!$this->setLocalUriPath($path)){
             return false;
         }
 
@@ -359,15 +275,11 @@ class StreamWrapper
     }
 
     /**
-     * Retrieves the status information of a directory.
-     *
-     * @param string $directory  The directory path to retrieve status information for.
-     * 
-     * @return array Return an array with directory status details, or an empty array if the operation fails.
+     * {@inheritDoc}
      */
-    public function url_stat(string $directory): array
+    public function url_stat(string $path, int $flags): array
     {
-        if (!$this->setLocalContext($directory)){
+        if (!$this->setLocalUriPath($path)){
             return [];
         }
 
@@ -378,11 +290,9 @@ class StreamWrapper
     }
    
     /**
-     * Reads the next entry from the opened directory.
-     *
-     * @return string Return the name of the next entry.
+     * {@inheritDoc}
      */
-    public function dir_readdir(): string
+    public function dir_readdir(): string|false
     {
         if (is_array(self::$dirEntries) && isset(self::$dirEntries[self::$dirIndex])) {
             return self::$dirEntries[self::$dirIndex++];
@@ -392,15 +302,11 @@ class StreamWrapper
     }
 
     /**
-     * Opens a directory for reading.
-     *
-     * @param string $directory The path to the directory.
-     * 
-     * @return bool Return true on success, false on failure.
+     * {@inheritDoc}
      */
-    public function dir_opendir(string $directory): bool
+    public function dir_opendir(string $directory, int $options = 0): bool
     {
-        if (!$this->setLocalContext($directory)){
+        if (!$this->setLocalUriPath($directory)){
             return false;
         }
 
@@ -416,9 +322,9 @@ class StreamWrapper
     }
 
     /**
-     * Resets the directory read pointer to the beginning.
-     *
-     * @return true Always returns true.
+     * {@inheritDoc}
+     * 
+     * > Always returns true.
      */
     public function dir_rewinddir(): bool
     {
@@ -427,9 +333,9 @@ class StreamWrapper
     }
 
     /**
-     * Closes the directory handle.
+     * {@inheritDoc}
      *
-     * @return true Always returns true.
+     * > Always returns true.
      */
     public function dir_closedir(): bool
     {
@@ -445,7 +351,8 @@ class StreamWrapper
      */
     protected function isResource(): bool 
     {
-        return $this->resource !== null && is_resource($this->resource);
+        return $this->resource !== null 
+            && is_resource($this->resource);
     }
 
     /**
@@ -459,14 +366,14 @@ class StreamWrapper
      */
     protected function call(string $fn, mixed ...$arguments): mixed 
     {
-        if(!$this->isResource()){
-            throw new RuntimeException(
-                "Operation '{$fn}' is not allowed because the resource is invalid or unavailable.",
-                ErrorCode::NOT_ALLOWED
-            );
+        if($this->isResource()){
+            return $fn($this->resource, ...$arguments);
         }
 
-        return $fn($this->resource, ...$arguments);
+        throw new RuntimeException(
+            "Operation '{$fn}' is not allowed because the resource is invalid or unavailable.",
+            ErrorCode::NOT_ALLOWED
+        );
     }
 
     /**
@@ -476,36 +383,21 @@ class StreamWrapper
      * 
      * @return bool Return true if context is successfully set.
      */
-    protected function setLocalContext(string $path): bool
+    protected function setLocalUriPath(string $path): bool
     {
-        $matches = $this->setExternalContext($path);
-        if ($matches) {
-            $this->scheme = $matches['scheme'];
-            $this->fullPath = $matches['fullpath'];
+        $matches = self::scheme($path);
 
-            if (!isset(self::$schemes[$this->scheme])) {
-                return false;
-            }
+        if ($matches === false) {
+            return false;
+        }
 
-            return true;
-        } 
+        $this->scheme = $matches['protocol'];
+        $this->fullPath = $matches['uri'];
 
-        return false;
-    }
+        if (!isset(self::$schemes[$this->scheme])) {
+            return false;
+        }
 
-    /**
-     * Parses an external path for scheme and full path.
-     *
-     * @param string $path The path to parse.
-     * 
-     * @return array|false Return array with scheme and full path or false if invalid.
-     */
-    protected function setExternalContext(string $path): array|bool
-    {
-        if (preg_match('#^(?<scheme>[^:]+)://(?<fullpath>.+)$#', $path, $matches)) {
-            return $matches;
-        } 
-
-        return false;
+        return true;
     }
 }

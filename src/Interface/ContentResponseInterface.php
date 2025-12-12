@@ -38,6 +38,7 @@ interface ContentResponseInterface
      *                                    (e.g. `PRE`, `CODE`, `SCRIPT`, `STYLE`).
      *                                    If `null`, uses the default from `env(output.minify.preserve.tags)`.
      *
+     * @return ContentResponseInterface Returns a shared response instance.
      * @throws ResponseException If content processing fails.
      */
     public static function getInstance(
@@ -48,6 +49,18 @@ interface ContentResponseInterface
         bool $minify = false,
         ?array $preserveTags = null,
     ): self;
+
+    /**
+     * Creates or retrieves a response instance.
+     *
+     * Returns a new independent instance when sharing is disabled.
+     * Otherwise, returns the shared instance, creating it if necessary.
+     *
+     * @param bool $shared Whether to reuse the shared instance.
+     *
+     * @return ContentResponseInterface Returns a new or shared response instance.
+     */
+    public static function create(bool $shared = true): self;
     
     /**
      * Set the HTTP status code for the response.
@@ -65,23 +78,23 @@ interface ContentResponseInterface
      * 
      * @return self Return instance of the Response class.
      */
-    public function compress(bool $compress = true): self;
+    public function enableCompression(bool $compress = true): self;
 
     /**
-     * Manage HTML content minification configuration.
-     * 
-     * This overrides the environment variable `output.minify.html`.
+     * Configures HTML content minification.
      *
-     * @param bool $minify Whether to minify the HTML content (default: true).
-     * @param string[]|null $preserveTags HTML tags whose contents should be preserved during minification 
-     *                                    (e.g. `PRE`, `CODE`, `SCRIPT`, `STYLE`).
-     *                                    If `null`, uses the default from `env(output.minify.preserve.tags)`.
-     * @param string[]|null $codeBlockButtons Code block actions to enable (e.g. `copy`, `ai`, `run`).
-     * 
-     * @return self Return instance of the Response class.
+     * Overrides the `output.minify.html` environment setting.
+     *
+     * @param bool $minify Whether to enable HTML minification (default: true).
+     * @param string[]|null $preserveTags HTML tags whose contents should be excluded from minification
+     *                                   (e.g. `PRE`, `CODE`, `SCRIPT`, `STYLE`, `TEXTAREA`, `SVG`, `MATH`).
+     *                                   (default: `env('output.minify.preserve.tags')`) when `null`.
+     * @param string[]|null $codeBlockButtons Code block actions to enable (e.g. `copy`, `ai`, `run`) (default: `env('output.minify.codeblock.buttons')`) when `null`..
+     *
+     * @return self Returns the Response instance for method chaining.
      */
-     public function minify(
-        bool $minify = true, 
+    public function enableHtmlMinifier(
+        bool $minify = true,
         ?array $preserveTags = null,
         ?array $codeBlockButtons = null
     ): self;
@@ -94,7 +107,7 @@ interface ContentResponseInterface
      * 
      * @return self Return instance of the Response class.
      */
-    public function header(string $key, mixed $value): self;
+    public function setHeader(string $key, mixed $value): self;
 
     /**
      * Set multiple HTTP headers at once.
@@ -103,7 +116,7 @@ interface ContentResponseInterface
      * 
      * @return self Return instance of the Response class.
      */
-    public function headers(array $headers): self;
+    public function setHeaders(array $headers): self;
 
     /**
      * Send all response headers and the status code to the client without content body.
@@ -148,36 +161,35 @@ interface ContentResponseInterface
     public function getHeaders(): array;
 
     /**
-     * Get the HTTP protocol version being used (e.g., `1.0`, `1.1`).
-     *
-     * @return float Return the HTTP protocol version.
-     */
-    public function getProtocolVersion(): float;
-
-    /**
-     * Retrieve response metadata built by `content()`.
+     * Retrieve response metadata built by `setContent()`.
      * 
      * **Returned Array Keys:**
-     * - `exit` (int): Response exit code (e.g., `STATUS_*`).
-     * - `status` (int): HTTP status code to send.
-     * - `headers` (array<string,mixed>): Validated response headers.
-     * - `contents` (string): Processed response body.
+     * - `exit`: Response exit code (e.g., `STATUS_*`).
+     * - `status`: HTTP status code to send.
+     * - `headers`: Validated response headers.
+     * - `contents`: Processed response body.
      *
-     * @return array<string,mixed>|null Response data previously built using `content()` or null.
+     * @return array{
+     *      exit: int,
+     *      status: int,
+     *      headers: array<string,mixed>,
+     *      contents: string
+     * } Response data previously built using `setContent()`.
      * 
-     * @see self::content()
+     * @see self::setContent()
      * @see self::output()
      * 
      * @example - Example:
      * ```php
      * $response = new Response();
-     * $response->content('<p>Hello world!</p>');
+     * $response->setContent('<p>Hello world!</p>');
      * 
      * $result = $response->getResult();
+     * 
      * echo $result['contents'];
      * ```
      */
-    public function getResult(): ?array;
+    public function getResult(): array;
 
     /**
      * Clear all previously set HTTP headers.
@@ -187,43 +199,65 @@ interface ContentResponseInterface
     public function clearHeaders(): void;
 
     /**
-     * Clear any redirects set in the response headers.
+     * Clear any redirects headers.
      * 
-     * @return bool Return true if any redirects were cleared, false otherwise.
+     * Removes headers:
+     * - Refresh
+     * - Location
+     * 
+     * @return void
+     * 
+     * @see self::hasRedirects()
      */
-    public function clearRedirects(): bool;
+    public function clearRedirects(): void;
 
     /**
      * Check if the response headers contain any redirects.
      * 
+     * Check for headers:
+     * - Refresh
+     * - Location
+     * 
      * @return bool Return true if redirects are set, false otherwise.
+     * 
+     * @see self::clearRedirects()
      */
     public function hasRedirects(): bool;
 
     /**
-     * Mark the response as failed.
-     * 
-     * When a response is marked failed:
-     * - Methods like `output()`, `render()`, `json()`, `html()`, etc., will return `STATUS_ERROR`
-     *   instead of `STATUS_SUCCESS` or `STATUS_SILENCE`, even if content is empty or HTTP status is `204`.
-     * - Essential for marking a failed middleware authentication, so routing system can terminate execution.
+     * Marks the response as failed.
      *
-     * @param bool $failed Whether to mark the response as failed (default: `true`).
-     * 
-     * @return self Return instance of the Response class.
+     * When enabled, response methods such as `output()`, `render()`,
+     * `json()`, and `html()` return `STATUS_ERROR` instead of
+     * `STATUS_SUCCESS`, regardless of content or HTTP status code.
      *
-     * @example
+     * This allows middleware to signal failures, such as authentication
+     * errors, so the routing system can terminate execution.
+     *
+     * @param bool $failed Whether the response is failed (default: `true`).
+     *
+     * @return self Returns the Response instance.
+     *
+     * @example - Example
      * ```php
      * $response = (new Response())
-     *     ->failed()
-     *     ->content(['message']);
-     * 
+     *     ->asFailed()
+     *     ->setContent(['message']);
+     *
      * $response->output(); // Returns STATUS_ERROR
      * ```
-     * > **Note:** 
-     * > Only use this method when handling middleware responses or when you want to explicitly return STATUS_ERROR.
+     *
+     * @note Use this method for middleware failures or when explicitly
+     *       returning `STATUS_ERROR`.
      */
-    public function failed(bool $failed = true): self;
+    public function asFailed(bool $failed = true): self;
+
+    /**
+     * Checks whether the response is marked as failed.
+     *
+     * @return bool Returns `true` if the response is failed, otherwise `false`.
+     */
+    public function isFailed(): bool;
 
     /**
      * Render and send response content along with optional headers.
@@ -248,7 +282,6 @@ interface ContentResponseInterface
      * - Stores the result internally for later retrieval via `getResult()`.
      *
      * @param string|array|object $content Response body or data to convert to JSON.
-     * @param array<string,mixed> $headers Optional headers to merge with defaults.
      * 
      * @return self Return instance of the Response class.
      * @throws ResponseException If processing fails.
@@ -263,18 +296,18 @@ interface ContentResponseInterface
      * @example - Example:
      * ```php
      * $response = new Response();
-     * $response->content('<p>Hello world!</p>');
+     * $response->setContent('<p>Hello world!</p>');
      * 
      * $result = $response->getResult();
      * echo $result['contents'];
      * ```
      */
-    public function content(string|array|object $content, array $headers = []): self;
+    public function setContent(string|array|object $content): self;
 
     /**
      * Send the processed response to the client.
      *
-     * - Outputs HTTP status, headers, and body generated by `content()`.
+     * - Outputs HTTP status, headers, and body generated by `setContent()`.
      * - Clears output buffers before sending content.
      * - Optionally skips sending headers if they have already been sent.
      *
@@ -283,8 +316,8 @@ interface ContentResponseInterface
      * 
      * @return int Response exit code: `STATUS_SUCCESS`, `STATUS_SILENCE`, or `STATUS_ERROR`.
      *
-     * @see self::content()
-     * @see self::failed()
+     * @see self::setContent()
+     * @see self::asFailed()
      */
     public function output(bool $ifHeaderNotSent = false): int;
 
@@ -390,23 +423,27 @@ interface ContentResponseInterface
     ): bool;
 
     /**
-     * Redirect the client to a new URL.
+     * Redirects the client to the specified URL and terminates execution.
      *
-     * Supports standard HTTP redirects or a `refresh` header.
-     * Make sure to use a valid status code between 300–308.
+     * Supports standard HTTP redirects using the `Location` header or
+     * client-side refresh redirects using the `Refresh` header. Automatically
+     * selects a suitable redirect status based on the request method when
+     * no valid redirect status has been configured.
+     *
+     * Falls back to a `Refresh` redirect on Microsoft IIS when using
+     * the standard redirect method.
      *
      * @param string $uri The target URL to redirect to.
-     * @param string|null $method Redirection method: (`refresh`) or `null` for standard redirect.
+     * @param bool $useRefresh Whether to use the `Refresh` header instead of `Location`.
      *
      * @return never
-     * @see Luminova\Funcs\redirect() Global helper function.
-     * 
+     * @see Luminova\Funcs\redirect() Global redirect helper.
+     *
      * @example - Usage:
-     * 
+     *
      * ```php
-     * new Response(302)->redirect('users/1000')
+     * new Response(302)->redirect('users/1000');
      * ```
-     * > When redirecting ensure you use HTTP status code between (`300` to  `308`).
      */
-    public function redirect(string $uri, ?string $method = null): never;
+    public function redirect(string $uri, bool $useRefresh = false): never;
 }

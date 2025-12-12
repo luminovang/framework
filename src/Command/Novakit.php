@@ -16,16 +16,16 @@ use \ReflectionClass;
 use Luminova\Runtime;
 use Luminova\Luminova;
 use Luminova\Config\Env;
-use Luminova\Base\Console;
 use Luminova\Command\Utils\Text;
 use Luminova\Command\Utils\Color;
 use Luminova\Foundation\Error\Error;
 use Luminova\Command\{Input, Terminal};
+use Luminova\Base\Cli\AbstractConsole;
 use Luminova\Exceptions\LuminovaException;
 use Luminova\Command\Consoles\{
     Help, Logs, Lists, Server, System,
     Project, Context, Commands, Database, Sitemaps,
-    CronWorker, Generators, TaskWorker, Authenticate, ClearWritable
+    SchedulerWorker, Generators, TaskWorker, Authenticate, ClearWritable
 };
 
 final class Novakit 
@@ -33,9 +33,9 @@ final class Novakit
     /**
      * Static instance of called command.
      * 
-     * @var Console|null $newConsole 
+     * @var AbstractConsole|null $newConsole 
      */
-    private static ?Console $newConsole = null;
+    private static ?AbstractConsole $newConsole = null;
 
     /**
      * Is novakit system commands.
@@ -157,7 +157,7 @@ final class Novakit
      * ```php
      * $input = new Input(Terminal::extract(array_slice($_SERVER['argv'], 2)));
      * 
-     * Console::execute($input, [...]);
+     * Novakit::execute($input, [...]);
      * ```
      */
     public static function execute(
@@ -245,7 +245,7 @@ final class Novakit
      * @param string $mode The lookup mode: `system` for internal commands, 
      *          or `global` for custom/console commands.
      *
-     * @return class-string<Console>|null Returns the fully qualified class name if found, or `null` if not.
+     * @return class-string<AbstractConsole>|null Returns the fully qualified class name if found, or `null` if not.
      */
     public static function find(string $group, string $mode = 'global'): ?string 
     {
@@ -261,7 +261,7 @@ final class Novakit
             'context'       => Context::class,
             'log'           => Logs::class,
             'clear'         => ClearWritable::class,
-            'cron'          => CronWorker::class,
+            'cron'          => SchedulerWorker::class,
             'task'          => TaskWorker::class,
             'generate', 'env' => System::class,
             'server', 'serve', 'http' => Server::class,
@@ -294,19 +294,19 @@ final class Novakit
      * command metadata such as group, description, usage examples, options, and more.
      * 
      * @param string $group The command group name (e.g., 'foo').
-     * @param class-string<Console> $class The fully qualified class name that handles the command.
+     * @param class-string<AbstractConsole> $class The fully qualified class name that handles the command.
      * @param array $properties (optional) Additional metadata for the command based on protected properties.
      * 
      * @return bool Returns true if the command was successfully registered; false if it already exists.
      * 
      * @example - Registering a basic command:
      * ```php
-     * Console::command('foo', Foo::class);
+     * Novakit::command('foo', Foo::class);
      * ```
      * 
      * @example - Registering a command with metadata:
      * ```php
-     * Console::command('foo', Foo::class, [
+     * Novakit::command('foo', Foo::class, [
      *     'group' => 'Bar',
      *     'description' => 'Foo command',
      *     'usages' => [
@@ -481,40 +481,44 @@ final class Novakit
     /**
      * Instantiate a new console command class and validate it.
      * 
-     * @param class-string<Console> $className The fully qualified class name of the console command.
+     * @param class-string<AbstractConsole> $className The fully qualified class name of the console command.
      * 
      * @return bool Returns `true` if the class was successfully instantiated and is valid, `false` otherwise.
      */
     private static function newObject(string $className): bool 
     {
-        if(self::$newConsole instanceof Console){
+        if(self::$newConsole instanceof AbstractConsole){
             return true;
         }
 
         $object = new $className();
 
-        if($object instanceof Console){
+        if($object instanceof AbstractConsole){
             self::$newConsole = $object;
             return true;
         }
 
-        Terminal::error(sprintf('Class %s does not extend : %s', $className, Console::class));
+        Terminal::error(sprintf(
+            'Class %s does not extend : %s', 
+            $className, 
+            AbstractConsole::class
+        ));
         return false;
     }
 
     /**
      * Wraps a console instance to allow access to protected properties via reflection.
      *
-     * @param Console|null $console
+     * @param AbstractConsole|null $console
      * 
      * @return object Returns a reflection wrapper with a get() accessor method.
      */
-    private static function getProperty(?Console $console): object
+    private static function getProperty(?AbstractConsole $console = null): object
     {
         return new class($console) {
             private ?ReflectionClass $ref  = null;
 
-            public function __construct(private Console $instance) 
+            public function __construct(private AbstractConsole $instance) 
             {
                 $this->ref = new ReflectionClass($this->instance);
             }

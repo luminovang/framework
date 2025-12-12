@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Luminova\Utility;
 
 use \ValueError;
+use Luminova\Luminova;
 use \OverflowException;
 use Luminova\Exceptions\InvalidArgumentException;
 
@@ -210,6 +211,73 @@ final Class Random
 	private static string $lastRandomBytes = '';
 
     /**
+	 * Generate a deterministic human-readable identifier from any scalar value.
+	 *
+	 * The same input always produces the same identifier when using the same
+	 * hashing algorithm. When the GMP extension is available, the hash is
+	 * converted from hexadecimal to a compact Base-36 representation. Otherwise,
+	 * the hexadecimal hash is used as a fallback.
+	 *
+	 * The resulting identifier can be truncated to a fixed length and optionally
+	 * grouped using hyphens for better readability.
+	 *
+	 * @param string $from Value used to generate the identifier.
+	 * @param int $length Maximum length of the formatted identifier, including separators (between: `4` and `64`).
+	 * @param int $group Number of characters per group. Set to `0` or less to disable grouping.
+	 * @param string $algo Hash algorithm supported by {@see hash()} (default: `sha256`).
+	 *
+	 * @return string Returns a deterministic formatted identifier.
+	 * @throws InvalidArgumentException If the hash algorithm is unsupported or
+	 *                                  the length is less than 1.
+	 * 
+	 * @see self::isIdentifier()
+	 *
+	 * @example - Generate an identifier
+	 * ```php
+	 * $id = Random::identifier(12345);
+	 * // 2Y4E9-7QKJ8-W1P6R-V8H
+	 * ```
+	 *
+	 * @example - Disable grouping
+	 * ```php
+	 * $id = Random::identifier('order-1001', 20, 0);
+	 * // 2Y4E97QKJ8W1P6RV8H3
+	 * ```
+	 */
+	public static function identifier(
+		string $from,
+		int $length = 23,
+		int $group = 5,
+		string $algo = 'sha256'
+	): string
+	{
+		if ($length < 4 || $length > 64) {
+			throw new InvalidArgumentException(
+				'Identifier length must be between 4 and 64.'
+			);
+		}
+
+		$hash = Luminova::hash($algo, trim($from), fallbackAlgo: null);
+
+		$raw = function_exists('gmp_init')
+			? strtoupper(gmp_strval(gmp_init($hash, 16), 36))
+			: strtoupper($hash);
+
+		$rawLength = $length;
+
+		if ($group > 0) {
+			$group = min($group, $length);
+			$rawLength = max(1, $length - intdiv($length - 1, $group));
+		}
+
+		$raw = substr(str_pad($raw, $rawLength, '0'), 0, $rawLength);
+
+		return ($group > 0)
+			? implode('-', str_split($raw, $group))
+			: $raw;
+	}
+
+    /**
      * Generate cryptographically secure random bytes.
      *
      * When monotonic mode is enabled, bytes are generated with timestamp tracking
@@ -406,7 +474,7 @@ final Class Random
      */
     public static function signedBigInteger(): string 
     {
-        return self::bigInteger(self::INT64_MIN, self::INT64_MAX);
+        return self::bigInteger(self::INT64_MIN, (string) self::INT64_MAX);
     }
 
     /**
@@ -493,7 +561,7 @@ final Class Random
     /**
      * Generate a random password.
      *
-     * @param bool $length The max length.
+     * @param int $length The max length.
      * 
      * @return string Return generated password.
      */

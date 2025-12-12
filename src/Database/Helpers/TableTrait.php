@@ -566,12 +566,13 @@ trait TableTrait
     }
 
     /**
-     * Generate the SQL create table query with appropriate attributes and settings.
+     * Generate the SQL create table query with 
+     * appropriate attributes and settings.
      *
      * @return string Return SQL query for creating the table.
      * @internal
      */
-    public function getCreateQuery(): string
+    public function getQueryDefinition(): string
     {
         $sql = $this->sqlHeader();
         $primaries = $this->getTableOptions('primary');

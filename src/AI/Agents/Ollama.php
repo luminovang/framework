@@ -13,7 +13,7 @@ namespace Luminova\AI\Agents;
 
 use \App\Config\AI;
 use Luminova\Luminova;
-use Luminova\Base\AIAgent;
+use Luminova\Base\AbstractAiAgent;
 use function Luminova\Funcs\make_dir;
 use Luminova\Exceptions\{AIAgentException, RuntimeException};
 
@@ -22,7 +22,7 @@ use Luminova\Exceptions\{AIAgentException, RuntimeException};
  *
  * @link https://luminova.ng/docs/0.0.80/ai-agent/ollama
  */
-class Ollama extends AIAgent
+class Ollama extends AbstractAiAgent
 {
     /**
      * {@inheritDoc}
@@ -63,6 +63,7 @@ class Ollama extends AIAgent
     public function __construct(?string $baseUrl = null, ?string $apiKey = null)
     {
         $baseUrl ??= 'http://localhost:11434/api/';
+        
         parent::__construct(
             $baseUrl, 
             $apiKey, 
@@ -271,27 +272,35 @@ class Ollama extends AIAgent
     {
         $url = $this->endpoint('create');
 
-        $isFile = is_file($modelfile);
+        $isFile = false;
         $isAutoDelete = isset($options['auto_delete_file']);
 
-        if ($isFile){
+        if (is_array($modelfile)){
+           $content = self::toModelFile($modelfile);
+        } elseif (is_file($modelfile)){
+            $isFile = true;
             $content = @file_get_contents($modelfile);
 
             if ($content && json_validate($content)) {
                 $content = self::toModelFile(json_decode($content, true));
             }
-        } elseif (is_array($modelfile)){
-           $content = self::toModelFile($modelfile);
         } else {
             $content = $modelfile;
         }
 
         if (!$content) {
-            throw new RuntimeException("Modelfile is empty or not readable: {$modelfile}");
+            throw new RuntimeException(
+                "Modelfile is empty or not readable: {$modelfile}"
+            );
         }
 
-        $from = $options['from'] ?? $options['base'] ?? $options['model'] ?? $this->model ?? 'llama3';
-        $system = isset($options['system']) && $options['system'] !== ''
+        $from = $options['from'] 
+            ?? $options['base'] 
+            ?? $options['model'] 
+            ?? $this->model 
+            ?? 'llama3';
+
+        $system = (isset($options['system']) && $options['system'] !== '')
             ? 'SYSTEM ' . $options['system'] . "\n"
             : '';
 
@@ -359,7 +368,9 @@ class Ollama extends AIAgent
 
         $options['auto_delete_file'] = true;
 
-        return $this->create($options['suffix'] ?? $options['name'] ?? 'fine-tuned', $file, $options);
+        return $this->create($options['suffix'] 
+            ?? $options['name'] 
+            ?? 'fine-tuned', $file, $options);
     }
 
     /**
@@ -369,9 +380,15 @@ class Ollama extends AIAgent
     {
         $model = $this->fetchModel($jobId);
 
+        $status = match (true) {
+            $model === []          => 'running',
+            isset($model['error']) => 'failed',
+            default                => 'succeeded'
+        };
+
         return [
-            'status' => ($model === []) ? 'running' : 'succeeded',
-            'fine_tuned_model'  => $model,
+            'status' => $status,
+            'fine_tuned_model' => $model,
         ];
     }
 

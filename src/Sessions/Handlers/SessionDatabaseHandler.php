@@ -19,14 +19,14 @@ use Luminova\Time\Time;
 use \ReturnTypeWillChange;
 use Luminova\Logger\Logger;
 use Luminova\Http\Network\IP;
-use Luminova\Base\SessionHandler;
 use Luminova\Database\Query\Builder;
+use Luminova\Base\AbstractSessionHandler;
 use Luminova\Security\Encryption\Crypter;
 
 /**
  * Custom Database for session management with optional encryption support.
  */
-class SessionDatabaseHandler extends SessionHandler
+class SessionDatabaseHandler extends AbstractSessionHandler
 {
     /**
      * Client session ip address.

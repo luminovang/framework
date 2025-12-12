@@ -24,10 +24,11 @@ use \RecursiveArrayIterator;
 use \RecursiveIteratorIterator;
 use \RecursiveDirectoryIterator;
 use \RecursiveCallbackFilterIterator;
-use Luminova\Base\{Command, Controller};
 use Luminova\Attributes\{Group, Prefix};
 use Luminova\Exceptions\RouterException;
 use Luminova\Interface\RoutableInterface;
+use Luminova\Base\Http\AbstractController;
+use Luminova\Base\Cli\AbstractController as AbstractCommand;
 use function Luminova\Funcs\{
     pascal_case,
     make_dir
@@ -119,9 +120,9 @@ final class Tokenizer
         // Throw exceptions on cli mode
         if($this->cli){
             $this->routable['T_EXTENDS'] = [
-                'Command', 
-                '\Luminova\Base\Command', 
-                Command::class
+                'AbstractController', 
+                '\Luminova\Base\Cli\AbstractController', 
+                AbstractCommand::class
             ];
 
             Env::set('throw.cli.exceptions', 'true');
@@ -129,9 +130,9 @@ final class Tokenizer
         }
 
         $this->routable['T_EXTENDS'] = [
-            'Controller', 
-            '\Luminova\Base\Controller', 
-            Controller::class
+            'AbstractController', 
+            '\Luminova\Base\Http\AbstractController', 
+            AbstractController::class
         ];
     }
 

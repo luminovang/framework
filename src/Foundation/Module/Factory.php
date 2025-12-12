@@ -17,7 +17,6 @@ use \App\Config\Services;
 use Luminova\Http\Request;
 use Luminova\Logger\Logger;
 use Luminova\Cookies\Cookie;
-use Luminova\Library\Modules;
 use Luminova\Security\Escaper;
 use Luminova\Sessions\Session;
 use Luminova\Template\Response;
@@ -37,7 +36,6 @@ use Luminova\Exceptions\{LuminovaException, RuntimeException};
  * @method static Session    session(?\Luminova\Interface\SessionManagerInterface $manager = null, bool $shared = true)                   Server-side user session class, if manager is null `\Luminova\Sessions\SessionManager` will be used instead.
  * @method static Cookie              cookie(string $name, mixed $value = '', array $options = [], bool $shared = true)                    Client-side cookie class
  * @method static Task                task(bool $shared = true)                      Time task utility class.
- * @method static Modules             modules(bool $shared = true)                               PSR-4 Module autoloader and file importer class.
  * @method static Translator          language(?string $locale = null, bool $shared = true)      Application translation class.
  * @method static Filesystem         filesystem(bool $shared = true)                           File manager class.
  * @method static Validation          validate(bool $shared = true)                              Input validation class.
@@ -66,7 +64,6 @@ final class Factory
         'session'       => Session::class,
         'cookie'        => Cookie::class,
         'escaper'       => Escaper::class,
-        'modules'       => Modules::class,
         'language'      => Translator::class,
         'fileResponse'  => Renderer::class,
         'renderer'      => Renderer::class,
@@ -227,7 +224,10 @@ final class Factory
     {
         $shared = true; 
         
-        if (isset($arguments[count($arguments) - 1]) && is_bool($arguments[count($arguments) - 1])) {
+        if (
+            isset($arguments[count($arguments) - 1]) 
+            && is_bool($arguments[count($arguments) - 1])
+        ) {
             $shared = array_pop($arguments);
         }
 
@@ -238,7 +238,9 @@ final class Factory
         $class = self::locator($factory);
 
         if ($class === null) {
-            throw new RuntimeException("Factory with method name '$factory' does not exist.");
+            throw new RuntimeException(
+                "Factory with method name '$factory' does not exist."
+            );
         }
 
         return self::create($class, $factory, $shared, ...$arguments);

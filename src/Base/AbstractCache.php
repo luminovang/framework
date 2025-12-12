@@ -15,11 +15,11 @@ use \Throwable;
 use \DateInterval;
 use \DateTimeInterface;
 use Luminova\Config\Env;
-use Luminova\Base\Helper\CacheTrait;
 use Luminova\Interface\LazyObjectInterface;
+use Luminova\Base\Helper\AbstractCacheTrait;
 use Luminova\Exceptions\{CacheException, InvalidArgumentException};
 
-abstract class Cache implements LazyObjectInterface
+abstract class AbstractCache implements LazyObjectInterface
 {
     /**
      * TTL constant: 7 days in seconds (604800).
@@ -106,7 +106,7 @@ abstract class Cache implements LazyObjectInterface
     protected const HASH       = 'h';
     protected const F_HASH     = 'f';
     
-    use CacheTrait;
+    use AbstractCacheTrait;
 
     /**
      * Initialize the base cache system.
@@ -921,8 +921,6 @@ abstract class Cache implements LazyObjectInterface
             return false;
         }
     }
-
-
 
     /**
      * Auto PHP or binary unserialization.

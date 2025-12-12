@@ -12,18 +12,19 @@ declare(strict_types=1);
 namespace Luminova\Interface;
 
 /**
- * Contract for tasks that can be queued and executed in the background.
+ * Contract for tasks that can be dispatched to a queue for background execution.
  *
- * Implementing this interface allows a class to be dispatched to a queue system
- * and executed asynchronously. The class must be invokable and may define
- * whether it should be automatically removed after successful completion.
+ * Implementing classes must be invokable so the queue worker can execute them.
+ * They must also specify whether the task should be automatically deleted
+ * after successful execution.
  */
 interface QueueableInterface extends InvokableInterface
 {
     /**
-     * Determine whether the task should be deleted after completion.
+     * Determine whether the background task should be deleted after successful execution.
      *
-     * @return bool True if the task should be removed once completed successfully.
+     * @return bool True to delete the task after successful execution,
+     *              false to retain it.
      */
     public function deleteOnCompletion(): bool;
 }

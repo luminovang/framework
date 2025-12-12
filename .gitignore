@@ -31,7 +31,6 @@ cli.help
 /src/Command/Auth/
 /src/Ftp/
 /src/Config/Enums
-/src/Cache/RedisCache.php
 /src/Attributes/Status.php
 /src/Security/Throttler.php
 /src/Attributes/Reflector.php

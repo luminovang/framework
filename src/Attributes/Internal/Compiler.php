@@ -374,7 +374,10 @@ final class Compiler
                 foreach ($method->getAttributes($route) as $attribute) {
                     $attr = $attribute->newInstance();
 
-                    if ($attr->group !== null) {
+                    if (
+                        $attr instanceof Command 
+                        && $attr->group !== null
+                    ) {
                         $group = trim($attr->group, '/');
                         self::$parser->routes['controllers']['cli'][$module][$group][] = [
                             'group'      => $group,

@@ -14,8 +14,8 @@ namespace Luminova\Base;
 use \Throwable;
 use \BackedEnum;
 use \App\Kernel;
-use \App\Config\AI;
 use Luminova\Luminova;
+use \App\Config\AI as AIConfig;
 use Luminova\AI\Agents\Ollama;
 use Luminova\Http\Client\Novio;
 use \Psr\Http\Client\ClientInterface;
@@ -29,7 +29,7 @@ use Luminova\Exceptions\{
     InvalidArgumentException
 };
 
-abstract class AIAgent implements LazyObjectInterface, AIAgentInterface
+abstract class AbstractAiAgent implements LazyObjectInterface, AIAgentInterface
 {
     /**
      * AI agent options.
@@ -93,6 +93,13 @@ abstract class AIAgent implements LazyObjectInterface, AIAgentInterface
      * @var array<string,bool> $isEnums
      */
     private static array $isEnums = [];
+
+    /**
+     * Application AI Config
+     *
+     * @var AIConfig $config
+     */
+    private static ?AIConfig $config = null;
 
     /**
      * Create a new AI agent instance with optional configuration.
@@ -216,7 +223,12 @@ abstract class AIAgent implements LazyObjectInterface, AIAgentInterface
      */
     public function getHeaders(): array 
     {
-        return $this->http->getConfig('headers') ?: $this->headers;
+        if($this->http instanceof ClientInterface){
+            return $this->http->getConfig('headers') 
+                ?: $this->headers;
+        }
+
+        return $this->headers;
     }
 
     /**
@@ -356,7 +368,9 @@ abstract class AIAgent implements LazyObjectInterface, AIAgentInterface
         } elseif (is_string($model)) {
             $this->model = $model;
         } else {
-            throw new InvalidArgumentException('Model must be a string or a BackedEnum instance.');
+            throw new InvalidArgumentException(
+                'Model must be a string or a BackedEnum instance.'
+            );
         }
 
         return $this->option('model', $this->model);
@@ -476,7 +490,7 @@ abstract class AIAgent implements LazyObjectInterface, AIAgentInterface
      * 
      * @see self::newClient()
      */
-    public static function resolveConstructorArgs(AI $config): array
+    public static function resolveConstructorArgs(AIConfig $config): array
     {
         return [];
     }
@@ -511,7 +525,6 @@ abstract class AIAgent implements LazyObjectInterface, AIAgentInterface
      */
     protected static final function newClient(): AIAgentInterface
     {
-        static $config;
         static $agents = [];
 
         $class = static::class;
@@ -520,7 +533,7 @@ abstract class AIAgent implements LazyObjectInterface, AIAgentInterface
             return $agents[$class];
         }
 
-        $config ??= new AI();
+        $config = self::getConfig();
         $agent = new static(...static::resolveConstructorArgs($config));
 
         if ($config->model) {
@@ -531,28 +544,46 @@ abstract class AIAgent implements LazyObjectInterface, AIAgentInterface
     }
 
     /**
+     * Get application AI configuration.
+     *
+     * @return AIConfig Return AI configuration object.
+     */
+    protected static final function getConfig(): AIConfig
+    {
+        if (!self::$config instanceof AIConfig) {
+            self::$config = new AIConfig();
+        }
+
+        return self::$config;
+    }
+
+    /**
      * Check if a given value is a PHP enum (BackedEnum) or a Luminova AI Model enum.
      *
      * This method supports PHP 8.1+ enums and the custom Luminova\Model enum.
      * Returns false for strings or when running on PHP < 8.1.
      *
-     * @param string|object $value The value to check.
+     * @param mixed $value The value to check.
      *
      * @return bool Return true if $value is an enum instance, false otherwise.
      */
-    protected function isEnum(string|object $value): bool
+    protected function isEnum(mixed $value): bool
     {
-        if (PHP_VERSION_ID < 80100 || !is_object($value)) {
+        if (
+            PHP_VERSION_ID < 80100 
+            || !is_object($value)
+        ) {
             return false;
         }
 
-        self::$isEnums['custom'] ??= class_exists(BackedEnum::class);
+        self::$isEnums['custom'] ??= enum_exists(BackedEnum::class);
 
         if (self::$isEnums['custom'] && ($value instanceof BackedEnum)) {
             return true;
         }
 
-        self::$isEnums['model'] ??= class_exists(\Luminova\AI\Model::class);
+        self::$isEnums['model'] ??= enum_exists(\Luminova\AI\Model::class) 
+            || class_exists(\Luminova\AI\Model::class);
        
         return (self::$isEnums['model'] && ($value instanceof \Luminova\AI\Model));
     }

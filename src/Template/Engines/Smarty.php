@@ -291,7 +291,10 @@ final class Smarty
      */
     public function isCached(string $view): bool
     {
-        return $this->smarty->isCached($view, Kernel::getCacheId());
+        return $this->smarty->isCached(
+            $view, 
+            Kernel::getRequestCacheId()
+        );
     }
 
     /**
@@ -328,7 +331,10 @@ final class Smarty
      */
     public function display(string $view, ?Proxy $proxy = null): ?string
     {
-        return $this->smarty->fetch($view, Kernel::getCacheId()) ?: null;
+        return $this->smarty->fetch(
+            $view, 
+            Kernel::getRequestCacheId()
+        ) ?: null;
     }
 
     /**

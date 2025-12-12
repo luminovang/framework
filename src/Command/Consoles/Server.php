@@ -12,13 +12,13 @@ declare(strict_types=1);
 namespace Luminova\Command\Consoles;
 
 use Luminova\Luminova;
-use Luminova\Base\Console;
 use Luminova\Http\Network\IP;
 use Luminova\Command\Terminal;
 use Luminova\Command\Utils\Text;
 use Luminova\Command\Utils\Color;
+use Luminova\Base\Cli\AbstractConsole;
 
-class Server extends Console 
+class Server extends AbstractConsole 
 {
     /**
      * {@inheritdoc}

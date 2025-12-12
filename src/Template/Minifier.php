@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace Luminova\Template;
 
 use \Throwable;
-use Luminova\Utility\{Mime, Util};
+use Luminova\Utility\{Mime, Formatter};
 use Luminova\Exceptions\{JsonException, RuntimeException};
 
 /**
@@ -216,7 +216,7 @@ final class Minifier
             $process = false;
 
             if(is_array($data) && $type === 'text' || $type === 'text/plain'){
-                $data = Util::minifyArray($data);
+                $data = Formatter::minifyArray($data);
             } else {
                 $data = self::toJsonString($data);
             }

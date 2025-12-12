@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace Luminova\Models;
 
 use \App\Tasks\TaskQueue;
-use Luminova\Base\Queue;
+use Luminova\Base\AbstractTaskQueue;
 use Luminova\Exceptions\{DatabaseException, InvalidArgumentException};
 use function Luminova\Funcs\camel_case;
 
@@ -134,9 +134,12 @@ class Task
      * Initialize task with optional array and system queue.
      *
      * @param array<string,mixed>|null $task An optional array to initialize task with.
-     * @param Queue<T>|null $system An optional task queue system for managing task (default: `App\Tasks\TaskQueue`).
+     * @param AbstractTaskQueue|null $system An optional task queue system for managing task (default: `App\Tasks\TaskQueue`).
      */
-    public function __construct(?array $task = null, private ?Queue $system = null) 
+    public function __construct(
+        ?array $task = null, 
+        private ?AbstractTaskQueue $system = null
+    ) 
     {
         if ($task) {
             $this->fromArray($task);
@@ -165,11 +168,11 @@ class Task
     /**
      * Set internal task queue system handler.
      * 
-     * @param Queue<T> $system A task queue system for managing task.
+     * @param AbstractTaskQueue $system A task queue system for managing task.
      * 
      * @return self Return instance of this task model.
      */
-    public function setSystem(Queue $system): self
+    public function setSystem(AbstractTaskQueue $system): self
     {
         $this->system = $system;
         return $this;
@@ -217,7 +220,7 @@ class Task
 
         $this->ensureSystem();
         if($this->system->retry($this->id)){
-            $this->status = Queue::PENDING;
+            $this->status = AbstractTaskQueue::PENDING;
             return true;
         }
 
@@ -238,7 +241,7 @@ class Task
 
         $this->ensureSystem();
         if($this->system->pause($this->id)){
-            $this->status = Queue::PAUSED;
+            $this->status = AbstractTaskQueue::PAUSED;
             return true;
         }
 
@@ -259,7 +262,7 @@ class Task
 
         $this->ensureSystem();
         if($this->system->delete($this->id)){
-            $this->status = Queue::PENDING;
+            $this->status = AbstractTaskQueue::PENDING;
             return true;
         }
 
@@ -365,7 +368,7 @@ class Task
             return false;
         }
 
-        [, $status] = Queue::withClosure($this->handler);
+        [, $status] = AbstractTaskQueue::withClosure($this->handler);
 
         return $status;
     }
@@ -412,13 +415,17 @@ class Task
         $now = time();
         $scheduled = $this->scheduled_at ? strtotime($this->scheduled_at) : null;
 
-        if ($this->status === Queue::PENDING) {
+        if ($this->status === AbstractTaskQueue::PENDING) {
             return $scheduled === null || $scheduled <= $now;
         }
 
         if (
             $this->forever !== null &&
-            in_array($this->status, [Queue::PENDING, Queue::FAILED, Queue::COMPLETED], true)
+            in_array($this->status, [
+                AbstractTaskQueue::PENDING, 
+                AbstractTaskQueue::FAILED, 
+                AbstractTaskQueue::COMPLETED
+            ], true)
         ) {
             $updated = $this->updated_at ? strtotime($this->updated_at) : null;
             $timeOk = $updated === null || (
@@ -429,8 +436,8 @@ class Task
         }
 
         if (
-            $this->status === Queue::FAILED &&
-            ($this->retries > 0 && $this->retries >= $this->attempts)
+            $this->status === AbstractTaskQueue::FAILED 
+            && ($this->retries > 0 && $this->retries >= $this->attempts)
         ) {
             return $scheduled === null || $scheduled <= $now;
         }
@@ -568,7 +575,7 @@ class Task
      */
     private function ensureSystem(): void
     {
-        if (!$this->system instanceof Queue) {
+        if (!$this->system instanceof AbstractTaskQueue) {
             $this->system = new TaskQueue();
         }
     }

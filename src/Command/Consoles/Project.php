@@ -11,10 +11,10 @@ declare(strict_types=1);
  */
 namespace Luminova\Command\Consoles;
 
-use Luminova\Base\Console;
 use Luminova\Composer\Builder;
+use Luminova\Base\Cli\AbstractConsole;
 
-class Project extends Console 
+class Project extends AbstractConsole 
 {
     /**
      * {@inheritdoc}

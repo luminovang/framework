@@ -15,12 +15,12 @@ use \Exception;
 use Luminova\Runtime;
 use Luminova\Luminova;
 use \App\Config\Template;
-use Luminova\Base\Console;
 use Luminova\Command\Terminal;
 use Luminova\Storage\Filesystem;
+use Luminova\Base\Cli\AbstractConsole;
 use function Luminova\Funcs\pascal_case;
 
-class Generators extends Console 
+class Generators extends AbstractConsole 
 {
     /**
      * {@inheritdoc}
@@ -137,26 +137,26 @@ class Generators extends Console
         $onHmvcCreate = ($hmvc  && $module) ? "\$this->app->setModule('$module');\n" : '';
         
         if($type === 'command'){
-            $use .= "Command;\n";
+            $use .= "Cli\AbstractController;\n";
             $use .= "use \\Luminova\Attributes\Group;\n";
 
-            $extend = 'Command';
+            $extend = 'AbstractController';
             $namespace .= '\\Cli';
             $prefix = "#[Group(name: 'my-command-name')]";
         }elseif($type === 'console'){
-            $use .= 'Console;';
-            $extend = 'Console';
+            $use .= 'Cli\AbstractConsole;';
+            $extend = 'AbstractConsole';
         }else{
             $limitation = $module ? strtolower($module) : '';
 
-            $use .= "Controller;\n";
+            $use .= "Http\AbstractController;\n";
             $use .= "use \\Luminova\Attributes\Prefix;\n";
             $use .= "use \\Luminova\Attributes\Route;\n";
             $use .= 'use \\App\Errors\Controllers\AppError;';
 
             $namespace .= '\\Http';
             $prefix = "#[Prefix(pattern: '/$limitation.*', onError: [AppError::class, 'onTrigger'])]";
-            $extend = 'Controller';
+            $extend = 'AbstractController';
         }
 
         if($implement){
@@ -391,7 +391,7 @@ class Generators extends Console
         $namespace = $hmvc 
             ? 'namespace \\App\Modules\\' . ($module ? $module . '\\' : '') . 'Models;' 
             : 'namespace \\App\Models;';
-        $extends = " extends Model";
+        $extends = " extends AbstractModel";
         $implement = $implementClass ? " implements $implementClass" : '';
         $name = pascal_case($name);
         $table = strtolower($module ? "{$name}_{$module}" : $name) . '_table';
@@ -401,7 +401,7 @@ class Generators extends Console
         declare(strict_types=1);
         $namespace
 
-        use \\Luminova\Base\Model;
+        use \\Luminova\Base\Database\AbstractModel;
         use \\Luminova\Security\Validation;
         use \\Luminova\Database\Query\Builder;
         use \\DateTimeInterface;

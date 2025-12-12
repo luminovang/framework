@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace Luminova\Interface;
 
 use \DateTimeZone;
-use Luminova\Base\Cache;
+use Luminova\Base\AbstractCache;
 use \Psr\SimpleCache\CacheInterface;
 use \Psr\Cache\CacheItemPoolInterface;
 use Luminova\Exceptions\EncryptionException;
@@ -71,13 +71,15 @@ interface AuthenticatorInterface
 
     /**
      * Set the cache instance for code reuse prevention.
+     * 
+     * @template T of Object
      *
-     * @param CacheItemPoolInterface<\T>|CacheInterface<\T>|Cache<\T> $cache The instance 
+     * @param CacheItemPoolInterface<T>|CacheInterface<T>|AbstractCache<T> $cache The instance 
      *          of PSR cache or Luminova base-cache.
      * 
      * @return self Return the authenticator client instance.
      */
-    public function setCache(CacheItemPoolInterface|CacheInterface|Cache $cache): self;
+    public function setCache(CacheItemPoolInterface|CacheInterface|AbstractCache $cache): self;
 
     /**
      * Generate a new Base32-encoded secret key.

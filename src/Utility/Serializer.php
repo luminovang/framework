@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Luminova Framework Closure serializer.
+ * Luminova Framework Anonymous class and closure serializer.
  *
  * @package Luminova
  * @author Ujah Chigozie Peter
@@ -16,10 +16,12 @@ use \PhpToken;
 use \Throwable;
 use \ParseError;
 use Luminova\Runtime;
+use \ReflectionClass;
 use Luminova\Luminova;
 use \ReflectionFunction;
 use Luminova\Config\Env;
 use Luminova\Debugger\Tracer;
+use Luminova\Storage\PhpEvalStream;
 use Luminova\Exceptions\RuntimeException;
 
 final class Serializer
@@ -61,7 +63,9 @@ final class Serializer
      *
      * @var string ARROW_FN
      */
-    private const ARROW_FN = '(?:static\s+)?fn\s*\([^)]*\)\s*(?::\s*' . self::TYPE_PATTERN . ')?\s*=>';
+    private const ARROW_FN = '(?:static\s+)?fn\s*\([^)]*\)\s*(?::\s*' 
+        . self::TYPE_PATTERN 
+        . ')?\s*=>';
 
     /**
      * Test whether a string is a serialized closure function expression.
@@ -119,9 +123,9 @@ final class Serializer
      * Supports optional static closures, use declarations,
      * return types, and closure bodies.
      *
-     * @var string CLOSURE_EXTRACT
+     * @var string CLOSURE_MATCH
      */
-    private const CLOSURE_EXTRACT = '/^\s*'
+    private const CLOSURE_MATCH = '/^\s*'
         . '(?:static\s+)?'
         . 'function\s*'
         . '\(.*?\)\s*'
@@ -129,22 +133,61 @@ final class Serializer
         . '(?::\s*' . self::TYPE_PATTERN . ')?'
         . '\s*\{/s';
 
-    // private const CLOSURE_EXTRACT_X = '/^\s*((?:static\s+)?'
-    //  . 'function\s*\(.*?\)\s*(?:use\s*\(.*?\))?\s*(?::\s*' 
-    //  . self::TYPE_PATTERN
-    //  . ')?\s*\{.*?\})/s';
-
     /**
      * Extract an arrow function expression from serialized code.
      *
      * Supports optional static arrow functions, return types,
      * and ignores trailing serialized metadata.
      *
-     * @var string ARROW_EXTRACT
+     * @var string ARROW_FN_MATCH
      */
-    private const ARROW_EXTRACT = '/^\s*((?:static\s+)?fn\s*\(.*?\)\s*(?::\s*' . 
+    private const ARROW_FN_MATCH = '/^\s*((?:static\s+)?fn\s*\(.*?\)\s*(?::\s*' . 
         self::TYPE_PATTERN . 
     ')?\s*=>\s*.+?)(?:,\s*.*)?$/s';
+
+    /**
+     * @var string ANONYMOUS_CLASS_BODY
+     */
+    private const ANONYMOUS_CLASS_BODY = '(?:\s*\([^)]*\))?'
+        . '(?:\s+extends\s+[\w\\\\]+)?'
+        . '(?:\s+implements\s+[\w\\\\,\s]+)?'
+        . '\s*\{/s';
+
+    /**
+     * @var string ANONYMOUS_CLASS_MATCH
+     */
+    private const ANONYMOUS_CLASS_MATCH = '/^\s*'
+        . 'new\s+class'
+        . self::ANONYMOUS_CLASS_BODY;
+
+    /**
+     * @var string SERIALIZED_CLASS_TEST
+     */
+    private const SERIALIZED_CLASS_TEST = '/s:4:"body";s:\d+:"\s*new\s+class\b'
+        . self::ANONYMOUS_CLASS_BODY;
+
+    /**
+     * @var string ANONYMOUS_CLASS_CAPTURE
+     */
+    private const ANONYMOUS_CLASS_CAPTURE = '/^new\s+class\s*'
+        . '(?:\((.*?)\))?\s*'
+        . '(?:extends\s+([\\\\\w]+)\s*)?'
+        . '(?:implements\s+([\\\\\w]+(?:\s*,\s*[\\\\\w]+)*)\s*)?'
+        . '\{(.*)\}\s*;?\s*$/s';
+
+    /**
+     * @var array MAGIC_CONSTANTS
+     */
+    private const MAGIC_CONSTANTS = [
+        T_FILE       => '__FILE__',
+        T_LINE       => '__LINE__',
+        T_DIR        => '__DIR__',
+        T_CLASS_C    => '__CLASS__',
+        T_FUNC_C     => '__FUNCTION__',
+        T_METHOD_C   => '__METHOD__',
+        T_NS_C       => '__NAMESPACE__',
+        // T_TRAIT_C    => '__TRAIT__',
+    ];
 
     /**
      * @var array<int,object> $registry
@@ -185,29 +228,29 @@ final class Serializer
     }
 
     /**
-     * Serializes a closure into a storable string representation.
+     * Serializes an anonymous class or closure into a storable string representation.
      *
-     * This method converts a Closure into a serialized payload containing its source
-     * code, captured variables, scope information, and bound object context when
-     * available. The generated data can later be restored to recreate the closure.
+     * The generated payload contains the source code and execution context needed
+     * to recreate the original object, including captured variables, scope
+     * information, and bound object context when available.
      *
      * An optional HMAC signature can be added to the payload to verify its
-     * integrity and prevent unauthorized modification before deserialization.
+     * integrity before restoration.
      *
-     * Supports both regular and arrow functions, including closures that capture
-     * variables from their surrounding scope.
+     * Supports anonymous classes, regular closures, and arrow functions,
+     * including closures that capture variables from their surrounding scope.
      *
-     * @param Closure $closure Closure to serialize.
-     * @param bool $sign Whether to include a security signature in the serialized payload.
-     * @param string|null $key Optional sign key of closure authentication and verification.
-     *                          If `null` default to `env(app.key)`, when `$sign` is true.
+     * @param object $anonymous The anonymous class instance or closure to serialize.
+     * @param bool $sign Whether to sign the serialized payload for integrity verification.
+     * @param string|null $key Optional signing key. 
+     *      Defaults to `env('app.key')` when signing is enabled.
      *
-     * @return string Serialized closure representation.
+     * @return string Returns the serialized representation of the anonymous class or closure.
      *
-     * @throws RuntimeException If the closure cannot be serialized due to unsupported
-     *                          captured values or extraction errors.
+     * @throws RuntimeException If serialization fails due to unsupported values,
+     *                          source extraction errors, or other serialization errors.
      *
-     * @example - Serializing a simple closure:
+     * @example - Serializing a closure:
      * ```php
      * $fn = function ($name) {
      *     return "Hello, {$name}!";
@@ -215,15 +258,28 @@ final class Serializer
      *
      * $serialized = Serializer::serialize($fn);
      * ```
+     *
+     * @example - Serializing an anonymous class:
+     * ```php
+     * $object = new class('World') {
+     *     public function __construct(private string $name) {}
+     *
+     *     public function greet(): string {
+     *         return "Hello, {$this->name}!";
+     *     }
+     * };
+     *
+     * $serialized = Serializer::serialize($object);
+     * ```
      */
     public static function serialize(
-        Closure $closure, 
+        object $anonymous, 
         bool $sign = true,
         ?string $key = null
     ): string
     {
         try{
-            $payload = self::encode($closure);
+            $payload = self::encode($anonymous);
 
             if($sign){
                 $payload['sig'] = self::sign($payload, $key);
@@ -238,30 +294,30 @@ final class Serializer
     }
 
     /**
-     * Restores a closure from a serialized string representation.
+     * Restores an anonymous class instance or closure from a serialized string.
      *
-     * This method reverses the serialization process by validating and parsing the
-     * serialized closure payload, restoring captured variables, scope information,
-     * and object binding when available, then recreating the original Closure
-     * instance.
+     * This method validates and parses the serialized payload, restores the
+     * original source code and execution context, including captured variables,
+     * scope information, and bound object context when available.
      *
-     * The restored closure is rebuilt using the original execution context and
-     * cached internally to avoid unnecessary recreation of identical closures.
+     * The restored object is cached internally to avoid unnecessary recreation
+     * of identical anonymous classes or closures.
      *
-     * Optional signature verification settings can be provided to validate the
-     * integrity of signed closure data before restoration.
+     * Optional signature verification settings can be provided to validate
+     * the integrity and authenticity of the serialized payload before restoration.
      *
-     * @param string $serialized Serialized closure payload generated by {@see self::serialize()}.
-     * @param array{key?:?string} $options Optional unserialize options:
-     *     - `key` - Optional sign key of serialized closure verification.
+     * @param string $serialized Serialized payload generated by {@see self::serialize()}.
+     * @param array{key?:?string,allowed_classes?:?string[]} $options Optional restoration options:
+     *     - `key`: Optional signing key for payload signature verification.
+     *     - `allowed_classes` - Optional list of classes to allow.
      *
-     * @return Closure|null Restored Closure instance, or null when the input is not
-     *                      a valid serialized closure.
+     * @return object|null Returns the restored anonymous class instance or closure,
+     *                     or null if the input is not a recognized serialized payload.
      *
-     * @throws RuntimeException If the serialized closure format is invalid,
-     *                          signature verification fails, or restoration fails.
+     * @throws RuntimeException If the payload is invalid, signature verification
+     *                          fails, or restoration fails.
      *
-     * @example - Restoring a serialized closure:
+     * @example - Restoring a closure:
      * ```php
      * $fn = function ($name) {
      *     return "Hello, {$name}!";
@@ -272,61 +328,81 @@ final class Serializer
      *
      * echo $closure('World'); // Hello, World!
      * ```
+     *
+     * @example - Restoring an anonymous class:
+     * ```php
+     * $serialized = Serializer::serialize($object);
+     * $restored = Serializer::unserialize($serialized);
+     *
+     * echo $restored->greet(); // Hello, World!
+     * ```
      */
-    public static function unserialize(string $serialized, array $options = []): ?Closure
+    public static function unserialize(string $serialized, array $options = []): ?object
     {
-        if(!self::isClosure($serialized)){
+        if(!self::isAnonymous($serialized)){
             return null;
         }
-
+        
         $data = self::parse($serialized, $options);
-        $head = $data['head'] ?? [];
 
-        $key = Luminova::hash('xxh128', $data['sig'] ?? $serialized, fallbackAlgo: 'md5');
+        $key = Luminova::hash(
+            'xxh128', 
+            $data['sig'] ?? $serialized, 
+            fallbackAlgo: 'md5'
+        );
 
         if (isset(self::$cache[$key])) {
             return self::$cache[$key];
         }
 
         return self::decode(
-            $data['body'],
-            $data['use'],
-            $data['scope'],
-            $data['this'],
-            $head['file'] ?? null,
-            $head['line'] ?? null,
-            $key
+            $data,
+            $data['head'] ?? [],
+            $key,
         );
     }
 
     /**
-     * Determines whether a serialized string contains a closure payload.
+     * Determines whether serialized data contains a closure payload.
      *
-     * This method checks whether the serialized data was generated by this
-     * serializer by validating the serialized object signature format.
+     * Checks whether the serialized data matches the expected object signature
+     * and closure payload format generated by this serializer.
      *
-     * It does not fully deserialize or validate the closure payload, it only
-     * performs a lightweight format check {@see self::isValid()}.
+     * Performs a lightweight format check without deserializing or validating
+     * the closure implementation.
      *
-     * @param string $serialized Serialized data to inspect.
+     * @param string $serialized The serialized data to inspect.
      *
-     * @return bool True if the serialized string matches the closure payload format,
+     * @return bool True if the data matches the expected closure payload format,
      *              otherwise false.
      */
     public static function isClosure(string $serialized): bool
     {
-        if(!$serialized){
-            return false;
-        }
+        return self::isValidSerialized(
+            $serialized,
+            [self::SERIALIZED_CLOSURE_TEST]
+        );
+    }
 
-        $class = self::class;
-        $length = strlen($class);
-
-        if(!str_starts_with($serialized, "O:{$length}:\"{$class}\"")){
-            return false;
-        }
-
-        return preg_match(self::SERIALIZED_CLOSURE_TEST, $serialized) === 1;
+    /**
+     * Determines whether serialized data contains an anonymous function or class.
+     *
+     * Checks whether the serialized data matches the expected object signature
+     * and either a closure or anonymous class payload format.
+     *
+     * Performs a lightweight format check without deserializing the data.
+     *
+     * @param string $serialized The serialized data to inspect.
+     *
+     * @return bool True if the data contains a closure or anonymous class payload,
+     *              otherwise false.
+     */
+    public static function isAnonymous(string $serialized): bool
+    {
+        return self::isValidSerialized(
+            $serialized,
+            [self::SERIALIZED_CLOSURE_TEST, self::SERIALIZED_CLASS_TEST]
+        );
     }
 
     /**
@@ -340,8 +416,9 @@ final class Serializer
      * application configuration when required.
      *
      * @param string $serialized Serialized closure payload to validate.
-     * @param array<string,mixed> $options Validation options:
+     * @param array{key?:?string,allowed_classes?:string[]} $options Validation options:
      *      - `key` Signing key used to verify the payload signature.
+     *      - `allowed_classes` - Optional list of classes to allow.
      *
      * @return bool True if the serialized closure payload is valid, otherwise false.
      *
@@ -349,20 +426,64 @@ final class Serializer
      */
     public static function isValid(string $serialized, array $options = []): bool
     {
-        if(!self::isClosure($serialized)){
+        if(!self::isAnonymous($serialized)){
             return false;
         }
 
-        $key = $options['key'] ?? null;
-
-        unset($options['key']);
-
-        $data = unserialize(
+        $data = self::phpUnserialize(
             $serialized, 
-            ['allowed_classes' => [self::class]]
+            $options
         );
 
-        return self::validate($data->payload, $key);
+        return $data !== null && self::validate(
+            $data->payload, 
+            $options['key'] ?? null
+        );
+    }
+
+    /**
+     * Validates serialized data against the expected 
+     * object signature and payload patterns.
+     *
+     * First verifies that the serialized data starts with this serializer's
+     * class signature, then checks whether it matches any of the supplied
+     * payload patterns.
+     *
+     * An empty pattern list accepts any serialized object matching the
+     * expected class signature.
+     *
+     * @param string $serialized The serialized data to validate.
+     * @param array $patterns Regular expression patterns used to validate the payload.
+     *
+     * @return bool True if the serialized data matches the expected signature
+     *              and at least one supplied pattern, otherwise false.
+     */
+    private static function isValidSerialized(string $serialized, array $patterns): bool
+    {
+        $serialized = trim($serialized);
+        
+        if ($serialized === '') {
+            return false;
+        }
+
+        $class = self::class;
+        $length = strlen($class);
+
+        if (!str_starts_with($serialized, "O:{$length}:\"{$class}\"")) {
+            return false;
+        }
+
+        if ($patterns === []) {
+            return true;
+        }
+
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, $serialized) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -377,74 +498,211 @@ final class Serializer
      * original resolved values, and captured variables are converted into metadata
      * that can be restored during decoding.
      *
-     * @param Closure $closure Closure instance to encode.
+     * @param Closure|object $anonymous Closure instance to encode.
      *
      * @return array Serializable closure payload.
      *
      * @throws RuntimeException If the closure source code cannot be extracted.
      */
-    private static function encode(Closure $closure): array
+    private static function encode(object $anonymous): array
     {
-        $reflection = new ReflectionFunction($closure);
+        $isFunction = ($anonymous instanceof Closure);
+        $reflection = $isFunction
+            ? new ReflectionFunction($anonymous)
+            : new ReflectionClass($anonymous);
+
+        if(!$isFunction && !$reflection->isAnonymous()){
+            throw new RuntimeException(sprintf(
+                'Expected an anonymous class instance found: %s.',
+                get_debug_type($anonymous)
+            ));
+        }
         
-        [$code, $namespace] = self::extract($reflection);
+        [$code, $namespace, $function] = self::extract($reflection);
 
         if(!$code){
-            throw new RuntimeException('Failed to serialize closure.');
+            throw new RuntimeException(sprintf(
+                'Failed to serialize anonymous %s.',
+                $isFunction ? 'function' : 'class'
+            ));
         }
 
         $code = self::normalize($code);
 
         try{
-            $id = null;
-            $class = null;
-            $scope = $reflection->getClosureScopeClass();
-            $thisObject = $reflection->getClosureThis();
-            $filename = $reflection->getFileName();
+            [
+                $id,
+                $class,
+                $variables,
+                $namespace,
+                $thisObject
+            ] = $isFunction 
+                ? self::functionInfo($reflection, $anonymous, $namespace)
+                : self::classInfo($reflection, $anonymous, $code, $namespace);
 
-            if ($thisObject !== null) {
-                $id = Luminova::hash(
-                    'xxh3', 
-                    spl_object_id($closure) . ':' . spl_object_id($thisObject),
-                    fallbackAlgo: 'md5'
-                );
+            if ($id !== null) {
                 self::$registry[$id] = $thisObject;
             }
 
-            if($scope){
-                $class = $scope->getName();
-                $namespace = $scope->getNamespaceName();
-            }
+            $filename = $reflection->getFileName();
 
             $payload = [
-                'head'    => [
+                'head'     => [
                     'ver'  => self::VERSION,
                     'ns'   => trim((string) $namespace),
+                    'an'   => (int) !$isFunction,
                 ],
                 'sig'     => null,
-                'body'    => self::replaceMagicConstants(
-                    $code, 
-                    $reflection, 
-                    $filename, 
-                    $class, 
-                    $namespace
-                ),
-                'use'     => self::getUseVariables($reflection),
+                'body'    => $code,
+                'use'     => $variables,
                 'scope'   => (string) $class,
                 'this'    => $id,
             ];
 
+            if($function !== null){
+                $payload['head']['fn'] = $function;
+                $payload['head']['fp'] = $filename;
+            }
+
             if(!Runtime::isProduction()){
-                $payload['head']['file'] = $reflection->getFileName();
+                $payload['head']['file'] = $filename;
                 $payload['head']['line'] = $reflection->getStartLine();
             }
 
             return $payload;
         } finally {
-            $scope = null;
             $reflection = null;
             $thisObject = null;
         }
+    }
+
+    /**
+     * Undocumented function
+     *
+     * @param ReflectionFunction $reflection
+     * @param Closure $closure
+     * @param string|null $namespace
+     * 
+     * @return array
+     */
+    private static function functionInfo(
+        ReflectionFunction $reflection, 
+        Closure $closure,
+        ?string $namespace = null
+    ): array 
+    {
+        $key = null;
+        $class = null;
+        $scope = $reflection->getClosureScopeClass();
+        $thisObject = $reflection->getClosureThis();
+
+        if ($thisObject !== null) {
+            $key = spl_object_hash($closure) 
+                . spl_object_id($thisObject);
+        }
+
+        if($scope !== null){
+            $class = $scope->getName();
+            $namespace = $scope->getNamespaceName();
+
+            $scope = null;
+        }
+
+        return [
+            $key,
+            $class,
+            self::getUseVariables($reflection->getStaticVariables()),
+            $namespace,
+            $thisObject
+        ];
+    }
+
+    /**
+     * Undocumented function
+     *
+     * @param ReflectionClass $reflection
+     * @param object $object
+     * @param string|null $namespace
+     * 
+     * @return array
+     */
+    private static function classInfo(
+        ReflectionClass $reflection, 
+        object $object,
+        string $code,
+        ?string $namespace = null
+    ): array 
+    {
+        $class = $reflection->getName();
+        $namespace = $reflection->getNamespaceName();
+
+        return [
+            null,
+            $class,
+            self::getStaticVariables($reflection, $object, $code),
+            $namespace,
+            null
+        ];
+    }
+
+    /**
+     * Extracts and prepares constructor arguments from an anonymous class.
+     *
+     * Parses the anonymous class instantiation expression to identify its
+     * constructor arguments, then matches each argument to the corresponding
+     * reflected property. Property values are converted into serializable
+     * metadata so they can be restored when rebuilding the anonymous class.
+     *
+     * Supported property values include:
+     * - Closures, stored as placeholders for reassignment during restoration.
+     * - Objects, serialized for later restoration.
+     * - Scalars, arrays, and null values, stored directly.
+     *
+     * Unsupported values or serialization failures trigger an exception.
+     *
+     * @param ReflectionClass $reflection Reflected anonymous class.
+     * @param object $object Anonymous class instance.
+     * @param string $code Source code containing the class instantiation.
+     *
+     * @return array Returns serialized property metadata indexed by property name.
+     * @throws RuntimeException If value is not allowed
+     */
+    private static function getStaticVariables(
+        ReflectionClass $reflection,
+        object $object,
+        string $code
+    ): array 
+    {
+        preg_match('/new\s+class\s*\((.*?)\)/s', $code, $matches);
+
+        if(!isset($matches[1])){
+            return [];
+        }
+
+        $properties = [];
+
+        foreach(explode(',', $matches[1]) as $pos => $var){
+            if(!str_starts_with($var, '$')){
+                continue;
+            }
+
+            $property = $reflection->getProperties()[$pos] ?? null;
+
+            if($property === null){
+                continue;
+            }
+
+            $name = ltrim($var, '$');
+
+            $properties[$name] = self::parseStaticVariable(
+                $name, 
+                $property->isStatic()
+                    ? $property->getValue()
+                    : $property->getValue($object)
+            );
+        }
+
+        return $properties;
     }
 
     /**
@@ -530,137 +788,74 @@ final class Serializer
      */
     private static function normalize(string $code): string
     {
-        if (preg_match(self::CLOSURE_EXTRACT, $code) === 1) {
-            return self::trimEnd($code, false);
-        }
-
-        if (preg_match(self::ARROW_EXTRACT, $code) === 1) {
-            return self::trimEnd($code, true);
-        }
-
-        throw new RuntimeException('Incorrect closure code, failed serializing.');
+        return match(true) {
+            preg_match(self::CLOSURE_MATCH, $code) === 1
+                => self::trimEnd($code, false),
+            preg_match(self::ARROW_FN_MATCH, $code) === 1
+                => self::trimEnd($code, true),
+            preg_match(self::ANONYMOUS_CLASS_MATCH, $code) === 1
+                => self::trimEnd($code, false),
+            default => throw new RuntimeException(
+                'Incorrect closure code, failed serializing.'
+            )
+        };
     }
 
-    // private static function normalize(string $code): string
-    // {
-    //     $match = [];
-
-    //     if (preg_match(self::CLOSURE_EXTRACT, $code, $match, PREG_OFFSET_CAPTURE) === 1) {
-    //         return self::trimEnd(self::extractClosure($code, $match), false);
-    //     }
-
-    //     if (preg_match(self::ARROW_EXTRACT, $code, $match) === 1) {
-    //         return self::trimEnd($match[1], true);
-    //     }
-
-    //     throw new RuntimeException('Incorrect closure code, failed serializing.');
-    // }
-
-    // private static function extractClosure(string $code, array $match): string 
-    // {
-    //     $start = $match[0][1];
-    //     $bodyStart = $start + strlen($match[0][0]) - 1;
-
-    //     $depth = 0;
-    //     $length = strlen($code);
-    //     $end = null;
-
-    //     for ($i = $bodyStart; $i < $length; $i++) {
-    //         if ($code[$i] === '{') {
-    //             $depth++;
-    //         } elseif ($code[$i] === '}') {
-    //             $depth--;
-
-    //             if ($depth === 0) {
-    //                 $end = $i;
-    //                 break;
-    //             }
-    //         }
-    //     }
-
-    //     if ($end !== null) {
-    //         $closure = substr($code, $start, ($end - $start) + 1);
-
-    //         return $closure;
-    //     }
-
-    //     return '';
-    // }
-
     /**
-     * Replaces PHP magic constants in closure code with resolved values.
+     * Resolves PHP magic constants using the original execution context.
      *
-     * This method processes closure source code and replaces supported magic
-     * constants with the values from the closure's original execution context.
-     * This allows rebuilt closures to preserve references to their original file,
-     * directory, class, method, and namespace information.
+     * Retrieves execution metadata through the generated context function and
+     * resolves supported magic constants using the original source location,
+     * class, and namespace information. Falls back to the supplied default
+     * value when the original context cannot be determined.
      *
-     * Supported constants:
-     * - `__DIR__`
-     * - `__FILE__`
-     * - `__CLASS__`
-     * - `__METHOD__`
-     * - `__NAMESPACE__`
+     * Supported magic constants:
+     * - __FILE__: Original source filename.
+     * - __LINE__: Original source line number.
+     * - __DIR__: Directory containing the original source file.
+     * - __CLASS__: Original class name.
+     * - __METHOD__: Original class and method name.
+     * - __NAMESPACE__: Original namespace.
      *
-     * Constants that cannot be resolved are left unchanged.
+     * @param string $name Magic constant name.
+     * @param string $function Generated execution context function identifier.
+     * @param mixed $default Original magic constant value used as fallback.
      *
-     * @param string $code Closure code to process.
-     * @param ReflectionFunction $reflection Reflection instance of the closure.
-     * @param string|null $filename File where the closure was defined.
-     * @param string|null $class Class name associated with the closure.
-     * @param string|null $namespace Namespace where the closure was defined.
-     *
-     * @return string Closure code with resolved magic constants.
+     * @return mixed Returns the resolved magic constant value or its default.
      */
-    private static function replaceMagicConstants(
-        string $code,
-        ReflectionFunction $reflection,
-        ?string $filename = null,
-        ?string $class = null,
-        ?string $namespace = null
-    ): string 
+    public static function __(
+        string $name,
+        string $function,
+        mixed $default
+    ): mixed 
     {
-        $replace = [];
+        $function = "__{$function}";
+        $options = $function();
 
-        if ($filename) {
-            if (str_contains($code, '__DIR__')) {
-                $replace['__DIR__'] = var_export(dirname($filename), true);
-            }
-
-            if (str_contains($code, '__FILE__')) {
-                $replace['__FILE__'] = var_export($filename, true);
-            }
-        }
-
-        if ($class && str_contains($code, '__CLASS__')) {
-            $replace['__CLASS__'] = var_export($class, true);
-        }
-
-        if (str_contains($code, '__METHOD__')) {
-            $replace['__METHOD__'] = var_export($reflection->getName(), true);
-        }
-
-        if ($namespace && str_contains($code, '__NAMESPACE__')) {
-            $replace['__NAMESPACE__'] = var_export($namespace, true);
-        }
-
-        if ($replace === []) {
-            return $code;
-        }
-
-        return str_replace(
-            array_keys($replace), 
-            array_values($replace), 
-            $code
-        );
+        return match ($name) {
+            '__FILE__'
+                => Tracer::trace(2)[0] ?? ($options['filename'] ?: $default),
+            '__LINE__'
+                => Tracer::trace(2)[1] ?: $default,
+            '__DIR__'
+                => dirname(Tracer::trace(2)[0] ?? $options['filename']) ?: $default,
+            '__CLASS__'
+                => $options['class'] ?: $default,
+            '__METHOD__'
+                => ($options['class'] ?: $default) . '::' . $default,
+            '__NAMESPACE__'
+                => $options['namespace'] ?: $default,
+            default => $default
+        };
     }
 
     /**
      * Parse the serialized closure string and extract the payload data.
      *
      * @param string $serialized
-     * @param array{key?:?string} $options Optional unserialize options:
+     * @param array{key?:?string,allowed_classes?:?string[]} $options Optional unserialize options:
      *     - `key` - Optional sign key of serialized closure verification.
+     *     - `allowed_classes` - Optional list of classes to allow.
      * 
      * 
      * @return array Returns the extracted payload data from the serialized closure.
@@ -668,14 +863,15 @@ final class Serializer
      */
     private static function parse(string $serialized, array $options): array
     {
-        $key = $options['key'] ?? null;
+        $data = self::phpUnserialize(
+            $serialized, 
+            $options
+        );
 
-        unset($options['key']);
-        $data = unserialize($serialized, [
-            'allowed_classes' => [self::class]
-        ]);
-
-        if(!self::validate($data->payload, $key)){
+        if(
+            $data === null 
+            || !self::validate($data->payload, $options['key'] ?? null)
+        ){
             self::error(
                 new RuntimeException('Closure signature verification failed.'), 
                 depth: 3
@@ -683,6 +879,26 @@ final class Serializer
         }
 
         return $data->payload;
+    }
+
+    /**
+     * Unserialize code.
+     *
+     * @param string $serialized
+     * @param array{allowed_classes?:?string[]} $options
+     * 
+     * @return object|null
+     */
+    private static function phpUnserialize(string $serialized, array $options): ?object
+    {
+        $classes = array_values($options['allowed_classes'] ?? []);
+        $classes[] = self::class;
+
+        $result = unserialize($serialized, [
+            'allowed_classes' => array_unique($classes)
+        ]);
+
+        return is_object($result) ? $result : null;
     }
 
     /**
@@ -789,16 +1005,18 @@ final class Serializer
     }
 
     /**
-     * Extract closure source code and namespace from reflection.
+     * Extract closure or anonymous class source code and namespace from reflection.
      *
-     * Reads the closure location from its source file, tokenizes the source,
-     * and extracts the function or arrow function declaration.
+     * Reads the reflected source location, tokenizes the source, and extracts
+     * the complete closure, arrow function, or anonymous class declaration.
      *
-     * @param ReflectionFunction $reflection Closure reflection instance.
+     * @param ReflectionFunction|ReflectionClass $reflection Closure or anonymous class reflection.
      *
-     * @return array{0:?string,1:?string} code, namespace
+     * @return array{0:?string,1:?string,2:?string} Extracted source code and namespace.
      */
-    private static function extract(ReflectionFunction $reflection): array
+    private static function extract(
+        ReflectionFunction|ReflectionClass $reflection
+    ): array
     {
         $lines = self::findLines($reflection);
 
@@ -808,63 +1026,63 @@ final class Serializer
 
         $tokens = PhpToken::tokenize('<?php ' . implode('', $lines));
 
-        $capture = false;
-        $arrow = false;
+        if ($reflection instanceof ReflectionClass) {
+            return self::extractAnonymousClass($tokens);
+        }
+
+        $function = bin2hex(random_bytes(8));
+        $isCapturing = false;
+        $isArrow = false;
+        $isStatic = false;
+        $isSeenArrow = false;
+        $isReadingNamespace = false;
+
         $namespace = '';
-        $readingNamespace = false;
         $result = '';
 
+        $constants = 0;
         $parentheses = 0;
         $brackets = 0;
         $braces = 0;
-        $seenArrow = false;
-        $static = false;
 
         foreach ($tokens as $token) {
-            if ($token->is(T_NAMESPACE)) {
-                $readingNamespace = true;
-            }
+            $namespace .= self::findNamespace(
+                $token, 
+                $isReadingNamespace
+            );
 
-            if ($readingNamespace) {
-                $namespace .= $token->text;
-
-                if ($token->is(';')) {
-                    $readingNamespace = false;
-                }
-            }
-
-            if (!$capture) {
-                if (!$static && $token->is(T_STATIC)) {
-                    $static = true;
+            if (!$isCapturing) {
+                if (!$isStatic && $token->is(T_STATIC)) {
+                    $isStatic = true;
                     continue;
                 }
 
                 if ($token->is([T_FUNCTION, T_FN])) {
-                    $capture = true;
-                    $arrow = $token->is(T_FN);
-                    $result = $static ? 'static ' : '';
+                    $isCapturing = true;
+                    $isArrow = $token->is(T_FN);
+                    $result = $isStatic ? 'static ' : '';
                 } elseif ($token->isIgnorable()) {
                     continue;
                 }
             }
 
-            if (!$capture) {
+            if (!$isCapturing) {
                 continue;
             }
 
-            if (!$arrow && $token->is(T_FN)) {
-                $arrow = true;
+            if (!$isArrow && $token->is(T_FN)) {
+                $isArrow = true;
             }
 
             /*
             * Normal closure:
-            *
-            * function (...) {
-            *     ...
-            * }
             */
-            if (!$arrow) {
-                $result .= $token->text;
+            if (!$isArrow) {
+                $result .= self::replaceMagicConstant(
+                    $token,
+                    $function,
+                    $constants
+                );
 
                 if ($token->is('{')) {
                     $braces++;
@@ -881,15 +1099,13 @@ final class Serializer
 
             /*
             * Arrow function:
-            *
-            * fn (...) => expression
             */
             if ($token->is('(')) {
                 $parentheses++;
             } elseif ($token->is(')')) {
                 if ($parentheses > 0) {
                     $parentheses--;
-                } elseif ($seenArrow) {
+                } elseif ($isSeenArrow) {
                     break;
                 }
             } elseif ($token->is('[')) {
@@ -901,9 +1117,9 @@ final class Serializer
             } elseif ($token->is('}')) {
                 $braces--;
             } elseif ($token->is(T_DOUBLE_ARROW)) {
-                $seenArrow = true;
+                $isSeenArrow = true;
             } elseif (
-                $seenArrow
+                $isSeenArrow
                 && $token->is(',')
                 && $parentheses === 0
                 && $brackets === 0
@@ -912,23 +1128,182 @@ final class Serializer
                 break;
             }
 
-            $result .= $token->text;
+            $result .= self::replaceMagicConstant(
+                $token,
+                $function,
+                $constants
+            );
         }
 
         return [
             trim($result) ?: null,
             $namespace ? trim($namespace, ";\t\n\r ") : null,
+            $constants > 0 ? $function : null
         ];
     }
 
     /**
-     * Read closure source lines from its defining file.
+     * Extract an anonymous class declaration from tokenized source.
      *
-     * @param ReflectionFunction $reflection Closure reflection instance.
+     * Captures the declaration from `new class` through its matching closing
+     * brace, accounting for nested braces and constructor arguments.
+     *
+     * @param PhpToken[] $tokens Tokenized PHP source.
+     *
+     * @return array Extracted anonymous class source or null when unavailable.
+     */
+    private static function extractAnonymousClass(array $tokens): array
+    {
+        $function = bin2hex(random_bytes(8));
+        $isCapturing = false;
+        $bodyStarted = false;
+        $isReadingNamespace = false;
+
+        $result = '';
+        $namespace = '';
+
+        $constants = 0;
+        $parentheses = 0;
+        $brackets = 0;
+        $headerBraces = 0;
+        $bodyBraces = 0;
+
+        foreach ($tokens as $token) {
+            $namespace .= self::findNamespace($token, $isReadingNamespace);
+
+            if (!$isCapturing) {
+                if (!$token->is([T_NEW, T_CLASS])) {
+                    continue;
+                }
+
+                $isCapturing = true;
+            }
+
+            $result .= self::replaceMagicConstant(
+                $token,
+                $function,
+                $constants
+            );
+
+            if (!$bodyStarted) {
+                if ($token->is('(')) {
+                    $parentheses++;
+                } elseif ($token->is(')')) {
+                    $parentheses--;
+                } elseif ($token->is('[')) {
+                    $brackets++;
+                } elseif ($token->is(']')) {
+                    $brackets--;
+                } elseif ($token->is('{')) {
+                    if (
+                        $parentheses === 0
+                        && $brackets === 0
+                        && $headerBraces === 0
+                    ) {
+                        $bodyStarted = true;
+                        $bodyBraces = 1;
+                    } else {
+                        $headerBraces++;
+                    }
+                } elseif ($token->is('}') && $headerBraces > 0) {
+                    $headerBraces--;
+                }
+
+                continue;
+            }
+
+            if ($token->is('{')) {
+                $bodyBraces++;
+            } elseif ($token->is('}')) {
+                $bodyBraces--;
+
+                if ($bodyBraces === 0) {
+                    break;
+                }
+            }
+        }
+
+        return [
+            trim($result) ?: null,
+            $namespace ? trim($namespace, ";\t\n\r ") : null,
+            $constants > 0 ? $function : null
+        ];
+    }
+
+    /**
+     * Replaces PHP magic constants with runtime resolver calls.
+     *
+     * Identifies standalone PHP magic constant tokens and replaces them with
+     * calls to the serializer's magic constant resolver. String literals and
+     * comments are preserved without modification.
+     *
+     * @param PhpToken $token
+     * @param string $function
+     * @param int &$constants
+     * 
+     * @return string
+     */
+    private static function replaceMagicConstant(
+        PhpToken $token,
+        string $function,
+        int &$constants = 0
+    ): string
+    {
+        if (!isset(self::MAGIC_CONSTANTS[$token->id])) {
+            return $token->text;
+        }
+
+        $magic = self::MAGIC_CONSTANTS[$token->id];
+        $default = $token->is(T_METHOD_C) 
+            ? '__FUNCTION__'
+            : $magic;
+
+        $self = self::class;
+        $constants++;
+
+        return "{$self}::__('{$magic}', '{$function}', {$default})";
+    }
+
+    /**
+     * Extract namespace from php token
+     *
+     * @param PhpToken $token
+     * @param bool $isReadingNamespace
+     * 
+     * @return string
+     */
+    private static function findNamespace(
+        PhpToken $token, 
+        bool &$isReadingNamespace
+    ): string 
+    {
+        $namespace = '';
+
+        if ($token->is(T_NAMESPACE)) {
+            $isReadingNamespace = true;
+        }
+
+        if ($isReadingNamespace) {
+            $namespace = $token->text;
+
+            if ($token->is(';')) {
+                $isReadingNamespace = false;
+            }
+        }
+
+        return $namespace;
+    }
+
+    /**
+     * Read source lines from the reflected definition.
+     *
+     * @param ReflectionFunction|ReflectionClass $reflection Reflection instance.
      *
      * @return array<int,string>|null Source lines or null when unavailable.
      */
-    private static function findLines(ReflectionFunction $reflection): ?array
+    private static function findLines(
+        ReflectionFunction|ReflectionClass $reflection
+    ): ?array
     {
         $file = $reflection->getFileName();
 
@@ -938,6 +1313,10 @@ final class Serializer
 
         $start = $reflection->getStartLine();
         $end = $reflection->getEndLine();
+
+        if ($start === false || $end === false || $start < 1 || $end < $start) {
+            return null;
+        }
 
         return array_slice(
             $lines, 
@@ -949,63 +1328,68 @@ final class Serializer
     /**
      * Create closure from code string.
      *
-     * @param string $code Closure code body.
-     * @param array $vars Closure variables.
-     * @param string|null $scope Closure class scope.
-     * @param string|null $self Closure this new scope.
-     * @param string $file Closure filename.
-     * @param int $line Closure file line.
+     * @param array $data Code data.
+     * @param array $head Code head.
      * @param string|null $key Cache key.
      * 
-     * @return Closure
+     * @return object
      */
-    private static function decode(
-        string $code, 
-        array $vars, 
-        ?string $scope, 
-        ?string $self,
-        ?string $file, 
-        ?int $line,
+    private static function decode( 
+        array $data, 
+        array $head, 
         ?string $key
-    ): Closure 
+    ): object 
     {
+        static $eval = null;
         $cwd = null;
+        $file = $head['file'] ?? null;
+
         [$code, $isStatic] = self::buildFunction(
-            $code, 
-            $vars,
-            $file,
-            $line
+            $data, 
+            $head
         );
         
         if($file && is_file($file)){
             $cwd = getcwd();
             $file = dirname($file);
 
-            if (is_dir($file)) {
+            if ($file !== $cwd && is_dir($file)) {
                 chdir($file);
             }
         }
         
         try {
-            $closure = eval($code);
+            $result = ($eval ??= function_exists('eval'))
+                ? eval($code)
+                : PhpEvalStream::eval($code);
         } catch (ParseError|Throwable $e) {
             self::error($e, depth: 3);
         } finally {
-            if($cwd && $file){
+            if($cwd && $file && $file !== $cwd){
                 chdir($cwd);
             }
         }
-        
-        if (!$closure instanceof Closure) {
-            self::error(
-                new RuntimeException("Failed to create closure from code"), 
-                depth: 3
-            );
+
+        if ($result instanceof Closure) {
+            $self = $data['this'] ?? null;
+            $scope = $data['scope'] ?? null;
+
+            return self::$cache[$key] = ($isStatic || $self === null)
+                ? Closure::bind($result, null, $scope)
+                : Closure::bind($result, self::$registry[$self] ?? null, $scope);
         }
 
-        return self::$cache[$key] = $isStatic
-            ? Closure::bind($closure, null, $scope)
-            : Closure::bind($closure, self::$registry[$self] ?? null, $scope);
+        if (is_object($result)) {
+            return $result;
+        }
+
+        self::error(
+            new RuntimeException(sprintf(
+                "Failed to create %s from code.",
+                ($head['an'] ?? false) ? 'anonymous class' : 'closure'
+            )), 
+            depth: 3
+        );
     }
 
     /**
@@ -1014,20 +1398,22 @@ final class Serializer
      * Extracted variables are converted into closure assignments and `use` bindings
      * when required, including reference handling for captured variables.
      *
-     * @param string $code Function or closure definition code.
-     * @param array $vars Variables available for injection into the generated closure.
+     * @param array $data Function or closure definition code.
+     * @param array $head Variables available for injection into the generated closure.
      *
      * @return array{0:string,1:bool} Generated closure code ready for evaluation.
      * @throws RuntimeException If the closure body is empty or invalid.
      */
     private static function buildFunction(
-        string $code, 
-        array $vars,
-        ?string $file = null, 
-        ?int $line = null,
+        array $data, 
+        array $head
     ): array 
     {
-        $code = rtrim($code, " \t\n\r\0\x0B;,");
+        $isClass = (bool) ($head['an'] ?? false);
+        $code = rtrim($data['body'], " \t\n\r\0\x0B;,");
+        $file = $head['file'] ?? null;
+        $line = $head['line'] ?? null;
+
         $use = '';
         $body = null;
         $isStatic = false;
@@ -1053,7 +1439,7 @@ final class Serializer
             $body = "return {$raw}";
     
             [$assignments, $use, $assign] = self::getUseGlobals(
-                $vars, 
+                $data['use'] ?? [], 
                 $reference, 
                 true
             );
@@ -1069,21 +1455,67 @@ final class Serializer
                 : [];
 
             [$assignments,,$assign] = self::getUseGlobals(
-                $vars, 
+                $data['use'] ?? [], 
                 $reference, 
                 false
             );
+        } 
+        elseif (preg_match(self::ANONYMOUS_CLASS_CAPTURE, $code, $matches)) {
+            $isClass = true;
+            $raw = rtrim(trim($matches[0]), ';');
+
+            if ($raw === '') {
+                self::error(
+                    new RuntimeException("Invalid anonymous class body"),
+                    depth: 4
+                );
+            }
+
+            $body = "return {$raw}";
+
+            [$assignments,,] = self::getUseGlobals(
+                $data['use'] ?? [], 
+                $reference, 
+                true
+            );
         }
+
         if($body === null) {
             self::error(
-                new RuntimeException("Invalid closure code format"), 
+                new RuntimeException("Invalid serialized code format"), 
                 depth: 4
             );
         }
 
+        $__magic__ = '';
+
+        if(isset($head['fn'])){
+            $m = [];
+            $m['filename']  = $head['fp'];
+            $m['namespace'] = $head['ns'];
+            $m['class']     = $data['scope'];
+            $magic = var_export($m, true);
+
+            $function = "__{$head['fn']}";
+            $__magic__ = "if(!function_exists('{$function}')){function {$function}(): array { return {$magic};}} ";
+        }
+
+        if($isClass){
+            return [
+                self::phpEvalContainer(
+                    "{$__magic__} {$assignments} ",
+                    $body,
+                    '',
+                    $file,
+                    $line
+                ),
+                false
+            ];
+        }
+
         return [
             self::phpEvalHandler(
-                $assignments,
+                "{$__magic__} {$assignments}",
                 $assign,
                 $params,
                 $use,
@@ -1112,7 +1544,7 @@ final class Serializer
      * @param string      $return      Closure return type declaration.
      * @param string      $body        Closure executable body.
      * @param bool        $isStatic    Whether to generate a static closure.
-     * @param string|null $source      Original closure source file, if available.
+     * @param string|null $file      Original closure source file, if available.
      * @param int|null    $line        Original closure source line, if available.
      *
      * @return string Generated PHP closure code.
@@ -1125,18 +1557,55 @@ final class Serializer
         string $return,
         string $body,
         bool $isStatic = false,
-        ?string $source = null,
+        ?string $file = null,
         ?int $line = null,
     ): string
     {
         $return = ($return !== '') ? ": {$return}" : '';
         $use    = ($use !== '') ? " use ({$use})" : '';
         $static = $isStatic ? ' static ' : ' ';
-        $source = $source ?? '';
+
+        return self::phpEvalContainer(
+            "{$assignments} return {$assign}{$static}function({$params}){$use}{$return} {",
+                $body,
+            "};",
+            $file,
+            $line
+        );
+    }
+
+    /**
+     * Builds a PHP evaluation container with exception handling.
+     *
+     * Wraps the supplied PHP body in a try-catch block, executes it within
+     * the specified start and end delimiters, and enriches caught exceptions
+     * with source file and line information when available.
+     *
+     * Non-framework exceptions are converted to ErrorException instances,
+     * while Luminova exceptions retain their original class and are rethrown
+     * with the original exception as their previous exception.
+     *
+     * @param string $start Opening PHP code or expression used to start the container.
+     * @param string $body PHP code to execute inside the exception handler.
+     * @param string $end Closing PHP code or expression used to end the container.
+     * @param ?string $source Optional source file path associated with the evaluated code.
+     * @param ?int $line Optional source line number associated with the evaluated code.
+     *
+     * @return string The generated PHP evaluation container.
+     */
+    private static function phpEvalContainer(
+        string $start,
+        string $body,
+        string $end,
+        ?string $source = null,
+        ?int $line = null,
+    ): string 
+    {
+        $source ??= '';
         $line ??= 0;
 
         return <<<PHP
-        {$assignments} return {$assign}{$static}function({$params}){$use}{$return} {
+        {$start}
             try {
                 {$body};
             } catch (Throwable \$e) {
@@ -1148,12 +1617,12 @@ final class Serializer
                     \$name = basename('{$source}');
 
                     if (is_file('{$source}')) {
-                        \$message .= ".\\nClosure source: {$source}:{$line}";
+                        \$message .= ".\\nAnonymous source: {$source}:{$line}";
                     }
                 }
 
-                if (!\$file) {
-                    \$file = ' : anonymous-function@' . (\$name ?? uniqid());
+                if (\$file === null || \$file === '') {
+                    \$file = (\$name ?? 'function') . '@anonymous';
                 }
 
                 if (!\$e instanceof \\Luminova\\Exceptions\\LuminovaException) {
@@ -1163,17 +1632,19 @@ final class Serializer
                         1,
                         \$file,
                         \$line,
-                        \$e
+                        \$e->getPrevious() ?? \$e
                     );
                 }
 
                 \$class = get_class(\$e);
 
-                throw (new \$class(\$message, \$e->getCode(), previous: \$e))
-                    ->setFile(\$file)
-                    ->setLine(\$line);
+                throw (new \$class(
+                    \$message, 
+                    \$e->getCode(), 
+                    previous: \$e->getPrevious() ?? \$e
+                ))->setFile(\$file)->setLine(\$line);
             }
-        };
+        {$end}
         PHP;
     }
 
@@ -1206,66 +1677,74 @@ final class Serializer
     }
 
     /**
-     * Extracts captured variables from a reflected closure.
+     * Extracts and prepares captured variables from a reflected closure.
      *
-     * Captured values are converted into metadata containing their type and
-     * serialized value so they can be restored when rebuilding the closure.
+     * Each captured variable is converted into metadata containing its type
+     * identifier and value, allowing it to be restored when rebuilding the closure.
      *
      * Supported captured values:
-     * - Closures (stored as placeholders for reassignment).
-     * - Objects (serialized and restored).
-     * - Scalars, arrays, and null values.
+     * - Closures, stored as placeholders for reassignment during restoration.
+     * - Objects, serialized for later restoration.
+     * - Scalars, arrays, and null values, stored directly.
      *
-     * Unsupported values trigger an exception.
+     * Unsupported values or serialization failures trigger an exception.
      *
-     * @param ReflectionFunction $reflection Closure reflection instance.
+     * @param array<string,mixed> $variables Captured variables and their values.
      *
-     * @return array Captured variable metadata.
+     * @return array Captured variable metadata indexed by variable name.
+     * @throws RuntimeException If value is not allowed
      */
-    private static function getUseVariables(ReflectionFunction $reflection): array
+    private static function getUseVariables(array $variables): array
     {
         $vars = [];
 
-        foreach ($reflection->getStaticVariables() as $name => $value) {
-            if ($value instanceof Closure) {
-                $vars[$name] = [
-                    't'  => 3,
-                    'v'  => null,
-                ];
-                continue;
-            }
-
-            if (is_object($value)) {
-                try {
-                    $vars[$name] = [
-                        't'  => 2,
-                        'v'  => serialize($value),
-                    ];
-                } catch (Throwable $e) {
-                    self::error(new RuntimeException(
-                        "Cannot serialize captured variable \${$name} of type: " . get_debug_type($value),
-                        0,
-                        $e
-                    ));
-                }
-
-                continue;
-            }
-
-            if (is_scalar($value) || is_null($value) || is_array($value)) {
-                $vars[$name] = [
-                    't'  => 1,
-                    'v'  => $value,
-                ];
-                continue;
-            }
-
-            self::error(new RuntimeException(
-                "Cannot capture variable \${$name} of type: " . get_debug_type($value)
-            ));
+        foreach ($variables as $name => $value) {
+            $vars[$name] = self::parseStaticVariable($name, $value);
         }
 
         return $vars;
+    }
+
+    /**
+     * Converts a captured variable into serializable metadata.
+     *
+     * Assigns a type identifier to the variable and prepares its value for
+     * storage. Closures are stored as placeholders, objects are serialized,
+     * and supported primitive values are stored directly.
+     *
+     * Unsupported values or serialization failures trigger an exception.
+     *
+     * @param string $name  Captured variable name.
+     * @param mixed  $value Captured variable value.
+     *
+     * @return array Returns the variable metadata.
+     * @throws RuntimeException If value is not allowed
+     */
+    private static function parseStaticVariable(string $name, mixed $value): array
+    {
+        if ($value instanceof Closure) {
+            return ['t'  => 3, 'v'  => null];
+        }
+
+        if (is_object($value)) {
+            try {
+                return ['t'  => 2, 'v'  => serialize($value),];
+            } catch (Throwable $e) {
+                self::error(new RuntimeException(
+                    "Cannot serialize captured variable \${$name} of type: " . get_debug_type($value),
+                    0,
+                    $e
+                ));
+            }
+        }
+
+        if (is_scalar($value) || is_null($value) || is_array($value)) {
+            return ['t'  => 1, 'v'  => $value];
+        }
+
+        self::error(new RuntimeException(
+            "Cannot capture variable \${$name} of type: " . get_debug_type($value)
+        ));
     }
 
     /**
@@ -1293,7 +1772,7 @@ final class Serializer
         $assign = '';
 
         foreach ($vars as $name => $meta) {
-            $byRef = $reference[$name] ?? false;
+            $byRef = array_key_exists($name, $reference);
 
             if ($isArrowFunction) {
                 $globals[$name] = $byRef ? "&\${$name}" : "\${$name}";
@@ -1304,7 +1783,12 @@ final class Serializer
                 continue;
             }
 
-            $value = var_export($meta['v'], true);
+            $value = $meta['v'];
+            $value = (is_string($value) && str_starts_with($value, '$'))
+                ? $GLOBALS[ltrim($name, '$')] // ${ltrim($value, '$')}
+                : $value;
+
+            $value = var_export($value, true);
 
             if ($meta['t'] === 2) {
                 $value = "unserialize({$value}, ['allowed_classes' => true])";
@@ -1337,7 +1821,7 @@ final class Serializer
      * @param int|null $line Source line override.
      * @param int $depth Trace depth used to locate the original caller.
      *
-     * @return void
+     * @return never
      *
      * @throws RuntimeException
      */
@@ -1346,7 +1830,7 @@ final class Serializer
         ?string $file = null, 
         ?int $line = null,
         int $depth = 2
-    ): void
+    ): never
     {
         if(!$e instanceof RuntimeException){
             $e = new RuntimeException(

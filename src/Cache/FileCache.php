@@ -15,14 +15,14 @@ use \Throwable;
 use \DateInterval;
 use Luminova\Luminova;
 use \DateTimeInterface;
-use Luminova\Base\Cache;
 use Luminova\Config\Env;
 use Luminova\Storage\Stream;
+use Luminova\Base\AbstractCache;
 use Luminova\Storage\Filesystem;
 use function Luminova\Funcs\make_dir;
 use Luminova\Exceptions\{RuntimeException, CacheException, InvalidArgumentException};
 
-final class FileCache extends Cache
+final class FileCache extends AbstractCache
 {
     /**
      * Absolute path to the filecache cache root directory.
@@ -157,7 +157,7 @@ final class FileCache extends Cache
         ?callable $onItem = null
     ): bool
     {
-        $this->reset();
+        // $this->reset();
 
         if ($keys === [] || !$this->isConn()) {
             return false;
@@ -223,7 +223,7 @@ final class FileCache extends Cache
         }
 
         if (!isset($this->iterator[$this->position])) {
-            $this->reset();
+            // $this->reset();
             return null;
         }
 
@@ -248,12 +248,12 @@ final class FileCache extends Cache
     public function fetchResult(): array
     {
         if ($this->iterator === [] || !$this->isResult || !$this->isConn()) {
-            $this->reset();
+            //$this->reset();
             return [];
         }
 
         if ($this->items === []) {
-            $this->reset();
+            //$this->reset();
             return [];
         }
 
@@ -272,7 +272,7 @@ final class FileCache extends Cache
             ]);
         }
 
-        $this->reset();
+        // $this->reset();
 
         return $results;
     }
@@ -599,7 +599,10 @@ final class FileCache extends Cache
 
         try{
             if($this->commit()){
-                unset($this->items[$key], $this->hashes[$key]);
+                unset(
+                    $this->items[$key], 
+                    $this->hashes[$key]
+                );
                 return true;
             }
         } catch (Throwable $e) {

@@ -16,7 +16,7 @@ use \App\Kernel;
 use Luminova\Runtime;
 use Luminova\Luminova;
 use Luminova\Config\Env;
-use Luminova\Base\Mailer as MailTemplate;
+use Luminova\Base\AbstractEmailTemplate;
 use Luminova\Exceptions\{LuminovaException, MailerException};
 use Luminova\Interface\{LazyObjectInterface, MailerInterface};
 
@@ -509,13 +509,13 @@ final class Mailer implements LazyObjectInterface
     /**
      * Sets the body of the email message.
      *
-     * @param MailTemplate|string $message The body content of the email.
+     * @param AbstractEmailTemplate|string $message The body content of the email.
      * 
      * @return self Return the Mailer class instance.
      */
-    public function body(MailTemplate|string $message): self 
+    public function body(AbstractEmailTemplate|string $message): self 
     {
-        if($message instanceof MailTemplate){
+        if($message instanceof AbstractEmailTemplate){
             $this->subject($message->getSubject() ?? '')
                 ->text($message->getText() ?? '');
 
@@ -621,12 +621,12 @@ final class Mailer implements LazyObjectInterface
     /**
      * Send prepared email.
      * 
-     * @param MailTemplate|string|null $message Optionally pass message body in send method.
+     * @param AbstractEmailTemplate|string|null $message Optionally pass message body in send method.
      * 
      * @return bool Return true if the email was sent successfully, false otherwise.
      * @throws MailerException Throws if error occurred while sending email.
      */
-    public function send(MailTemplate|string|null $message = null): bool
+    public function send(AbstractEmailTemplate|string|null $message = null): bool
     {
         if($message){
             $this->body($message);

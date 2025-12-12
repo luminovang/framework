@@ -12,11 +12,11 @@ declare(strict_types=1);
 namespace Luminova\Command\Consoles;
 
 use Luminova\Luminova;
-use Luminova\Base\Console;
 use Luminova\Command\Terminal;
 use Luminova\Storage\Filesystem;
+use Luminova\Base\Cli\AbstractConsole;
 
-class ClearWritable extends Console
+class ClearWritable extends AbstractConsole
 {
     /**
      * {@inheritdoc}

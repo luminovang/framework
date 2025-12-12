@@ -12,8 +12,7 @@ declare(strict_types=1);
 namespace Luminova\Interface;
 
 use \BackedEnum;
-use \App\Config\AI;
-use Luminova\AI\Model;
+use \App\Config\AI as AIConfig;
 use Luminova\Exceptions\AIAgentException;
 use Luminova\Exceptions\RuntimeException;
 
@@ -37,7 +36,7 @@ interface AIAgentInterface
      * The base implementation returns an empty array, meaning no arguments
      * will be passed to the constructor unless overridden.
      *
-     * @param AI $config Shared configuration instance.
+     * @param AIConfig $config Shared configuration instance.
      *
      * @return array<int,mixed> List of arguments to pass into the agent constructor.
      *
@@ -55,13 +54,13 @@ interface AIAgentInterface
      *
      * @example - No Constructor Arguments:
      * ```php
-     * protected static function resolveConstructorArgs(AI $config): array
+     * protected static function resolveConstructorArgs(AIConfig $config): array
      * {
      *     return [];
      * }
      * ```
      */
-    public static function resolveConstructorArgs(AI $config): array;
+    public static function resolveConstructorArgs(AIConfig $config): array;
 
     /**
      * Set the agent's API client base URL.
@@ -85,7 +84,7 @@ interface AIAgentInterface
      * When set, this model will be used unless overridden via `$options['model']`
      * in individual method calls.
      *
-     * @param BackedEnum|Model<BackedEnum>|string $model Model identifier or enum model 
+     * @param BackedEnum|\Luminova\AI\Model<BackedEnum>|string $model Model identifier or enum model 
      *          (e.g, `Model::GPT_4_1_MINI` or `gpt-4.1-mini`).
      *
      * @return self Returns instance of agent class.
@@ -479,7 +478,7 @@ interface AIAgentInterface
      *
      * @param string $model   Suffix or display name for the resulting fine-tuned model.
      * @param string $dataset Training file path, raw modelfile content, or uploaded file ID.
-     * @param array  $options Optional training parameters.
+     * @param array $options Optional training parameters.
      *     @type string model            Base model to fine-tune (e.g. `gpt-4.1-mini`, `llama3`).
      *     @type int    n_epochs         Training epochs. Default `auto`.
      *     @type string suffix           Custom suffix appended to the fine-tuned model name.
@@ -567,7 +566,10 @@ interface AIAgentInterface
      * @param string $jobId The fine-tuning job ID returned by `fineTune()` or
      *                      the model name to check (Ollama).
      *
-     * @return array Status response. Contains at minimum a `status` key
+     * @return array{
+     *      status:string,
+     *      fine_tuned_model:array
+     * } Status response. Contains at minimum a `status` key
      *               (`queued`, `running`, `succeeded`, `failed` for OpenAI;
      *               `building` or `ready` for Ollama).
      * @throws RuntimeException On network or client errors.

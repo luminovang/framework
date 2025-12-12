@@ -24,6 +24,7 @@ use Luminova\Http\Network\IP;
 use Luminova\Logger\LogLevel;
 use Luminova\Components\Async;
 use Luminova\Utility\Validator;
+use Luminova\Foundation\Error\Error;
 use function Luminova\Funcs\make_dir;
 use Luminova\Components\Email\Mailer;
 use Luminova\Security\Encryption\Key;
@@ -430,7 +431,7 @@ class NovaLogger extends AbstractLogger
      */
     public function mail(string $email, string $message, array $context = []): void 
     {
-        $message = $this->maskPassword($message);
+        $message = Error::mask($message);
 
         if(!$email || !Validator::isEmail($email)){
             $this->write(
@@ -512,7 +513,7 @@ class NovaLogger extends AbstractLogger
      */
     public function remote(string $url, string $message, array $context = []): void 
     {
-        $message = $this->maskPassword($message);
+        $message = Error::mask($message);
 
         if(!$url || !Validator::isUrl($url)){
             $this->write(
@@ -580,7 +581,7 @@ class NovaLogger extends AbstractLogger
      */
     public function telegram(string|int $chatId, string $token, string $message, array $context = []): void 
     {
-        $message = $this->maskPassword($message);
+        $message = Error::mask($message);
 
         if (!$token || !$chatId) {
             $this->write(
@@ -630,7 +631,7 @@ class NovaLogger extends AbstractLogger
      */
     public function slack(string $webhookUrl, string $message, array $context = []): void
     {
-        $message = $this->maskPassword($message);
+        $message = Error::mask($message);
 
         if (!$webhookUrl) {
             $this->write(
@@ -1220,25 +1221,6 @@ class NovaLogger extends AbstractLogger
     }
 
     /**
-     * Mask sensitive information in log messages.
-     *
-     * This method searches for common password patterns in the message
-     * and replaces them with asterisks to prevent sensitive data from being logged.
-     *
-     * @param string $message The log message to process.
-     *
-     * @return string Return the message with sensitive information masked.
-     */
-    protected function maskPassword(string $message): string
-    {
-        return preg_replace(
-            '/((?:password|passwd|pass|pwd|secret)\s*[=:]\s*)["\']?([^"\s,;]+)/i',
-            '$1********',
-            $message
-        );
-    }
-
-    /**
      * Build and optionally sign log message for remote delivery.
      *
      * Generates a structured message including application metadata,
@@ -1255,7 +1237,7 @@ class NovaLogger extends AbstractLogger
         $data = [
             'app'        => Runtime::getConstantValue('APP_NAME', 'unknown'),
             'host'       => Runtime::getConstantValue('APP_HOSTNAME', 'unknown'),
-            'version'    => Runtime::getConstantValue('APP_NAME', '1.0.0'),
+            'version'    => Runtime::getConstantValue('APP_VERSION', '1.0.0'),
             'message'    => $message,
             'context'    => (self::$sendContext && $context !== []) ? $context :  [],
             'tracer'     => $this->tracer,
@@ -1423,7 +1405,7 @@ class NovaLogger extends AbstractLogger
             return false;
         }
 
-        $message = $this->maskPassword($message);
+        $message = Error::mask($message);
 
         if($resolveLevel){
             $lve = LogLevel::resolve($level);

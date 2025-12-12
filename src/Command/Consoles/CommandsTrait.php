@@ -345,7 +345,7 @@ trait CommandsTrait
                     'Generate a sitemap with a custom file name.',
             ],
             options: [
-                '-u, --url' => "Starting URL to scan (default: env(dev.app.start.url)).",
+                '-u, --url' => "Starting URL to scan (default: env(app.start.url)).",
                 '-f, --basename' => 'Output file name (default: sitemap.xml or broken.sitemap.json).',
                 '-b, --broken' => 'Generate a JSON broken-link report instead of an XML sitemap.',
                 '-t, --link-tree' => 'Generate a text report containing all discovered links.',
@@ -598,18 +598,16 @@ trait CommandsTrait
             'Database',
             'Clear migration or seeder lock files.',
             usages: [
-                'php novakit db:clear --lock=seeder',
-                'php novakit db:clear --lock=migration',
-                'php novakit db:clear --lock=migration --class=TestMigration',
+                'php novakit db:clear --lock=seeder --class=<class>',
+                'php novakit db:clear --lock=migration --class=<class>',
             ],
             options: [
                 '-l, --lock' => "Lock type to clear: seeder or migration.",
                 '-c, --class' => 'Migration or seeder class to clear.',
             ],
             examples: [
-                'php novakit db:clear --lock=seeder',
-                'php novakit db:clear --lock=migration',
-                'php novakit db:clear --lock=migration --class=TestMigration',
+                'php novakit db:clear --lock=seeder --class=AppSeeder',
+                'php novakit db:clear --lock=migration --class=AppMigration',
             ],
         );
 
@@ -628,11 +626,11 @@ trait CommandsTrait
                 '-b, --debug' => 'Print generated SQL queries without applying changes.',
             ],
             examples: [
+                'php novakit db:alter --no-backup',
+                'php novakit db:alter --drop-columns',
                 'php novakit db:alter --class=TestMigration',
                 'php novakit db:alter --class=TestMigration --no-backup',
-                'php novakit db:alter --no-backup',
                 'php novakit db:alter --class=TestMigration --drop-columns',
-                'php novakit db:alter --drop-columns',
             ],
         );
 
@@ -705,8 +703,8 @@ trait CommandsTrait
 
         self::add(
             'cron:create',
-            'CronWorker',
-            'Create cron tasks and lock them in the cron lock file.',
+            'SchedulerWorker',
+            'Create tasks and lock them in the filesystem task schedular lock file.',
             usages: [
                 'php novakit cron:create',
             ],
@@ -721,13 +719,13 @@ trait CommandsTrait
 
         self::add(
             'cron:run',
-            'CronWorker',
-            'Run cron jobs locked in the cron lock file.',
+            'SchedulerWorker',
+            'Run tasks locked in the filesystem lock file.',
             usages: [
                 'php novakit cron:run',
             ],
             options: [
-                '-f, --force' => 'Update locked tasks with changes from the cron class.',
+                '-f, --force' => 'Update locked tasks with changes from the "App\Tasks\TaskScheduler" class.',
                 '-s, --sleep' => 'Delay between task executions in microseconds (default: 100000).',
             ],
             examples: [
@@ -1008,7 +1006,7 @@ trait CommandsTrait
             'task:tail',
             'TaskWorker',
             description: "Monitor task queue logs and display new events in real-time.\n"
-                . "Requires the task class '\$eventLogging' property to be enabled.",
+                . "Requires the task class '\$taskEventTailing' property to be enabled.",
             usages: [
                 'php novakit task:tail',
             ],

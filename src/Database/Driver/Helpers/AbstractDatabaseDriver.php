@@ -14,9 +14,9 @@ namespace Luminova\Database\Driver\Helpers;
 use \Throwable;
 use Luminova\Runtime;
 use Luminova\Exceptions\ErrorCode;
-use Luminova\Config\DatabaseConfig;
 use Luminova\Database\Helpers\Scheme;
 use Luminova\Database\Driver\PdoDriver;
+use Luminova\Base\Database\AbstractConfig;
 use Luminova\Exceptions\DatabaseException;
 use Luminova\Database\Driver\DriverConnection;
 use Luminova\Interface\DatabaseDriverInterface;
@@ -25,7 +25,7 @@ use Luminova\Interface\DriverConnectionInterface;
 /**
  * @mixin DatabaseDriverInterface
  */
-abstract class AbstractBaseDriver 
+abstract class AbstractDatabaseDriver 
 {
     /**
      * Disable/skip changing the current transaction mode.
@@ -99,9 +99,9 @@ abstract class AbstractBaseDriver
     /**
      * Database configuration.
      * 
-     * @var DatabaseConfig|null $config
+     * @var AbstractConfig|null $config
      */
-    protected ?DatabaseConfig $config = null;
+    protected ?AbstractConfig $config = null;
 
     /**
      * Debug mode flag.
@@ -199,7 +199,7 @@ abstract class AbstractBaseDriver
     /**
      * {@inheritdoc}
      */
-    public static function getInstance(DatabaseConfig $config) : DatabaseDriverInterface
+    public static function getInstance(AbstractConfig $config) : DatabaseDriverInterface
     {
         if (!static::$instance instanceof DatabaseDriverInterface) {
             static::$instance = new static($config);

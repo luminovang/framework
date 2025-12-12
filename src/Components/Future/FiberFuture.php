@@ -13,10 +13,10 @@ namespace Luminova\Components\Future;
 
 use \Fiber;
 use \Throwable;
-use Luminova\Interface\Awaitable;
+use Luminova\Interface\AwaitableInterface;
 use Luminova\Exceptions\{RuntimeException, InvalidArgumentException};
 
-final class FiberFuture implements Awaitable
+final class FiberFuture implements AwaitableInterface
 {
     /**
      * @var Fiber $fiber

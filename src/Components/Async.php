@@ -13,7 +13,7 @@ namespace Luminova\Components;
 
 use \Fiber;
 use \Throwable;
-use Luminova\Interface\Awaitable;
+use Luminova\Interface\AwaitableInterface;
 use Luminova\Components\Future\{ProcessFuture, FiberFuture};
 use Luminova\Exceptions\{RuntimeException, InvalidArgumentException};
 
@@ -330,11 +330,11 @@ final class Async
      * - Runs the callable in a separate PHP worker process.
      * - Returns an awaitable future that can be resolved with `await()`.
      *
-     * @param Awaitable|Fiber|(callable():mixed) $task Task to execute asynchronously.
+     * @param AwaitableInterface|Fiber|(callable():mixed) $task Task to execute asynchronously.
      * @param bool $detach Whether callable tasks should execute in a detached
      *                     background worker process.
      *
-     * @return Awaitable An awaitable task representing the execution result.
+     * @return AwaitableInterface An awaitable task representing the execution result.
      *
      * @throws InvalidArgumentException If the provided task type is unsupported.
      *
@@ -357,9 +357,9 @@ final class Async
      *
      * @see self::background() For creating detached process futures directly.
      */
-    public static function async(Awaitable|Fiber|callable $task, bool $detach = false): Awaitable
+    public static function async(AwaitableInterface|Fiber|callable $task, bool $detach = false): AwaitableInterface
     {
-        if ($task instanceof Awaitable) {
+        if ($task instanceof AwaitableInterface) {
             if (!$task->isStarted()) {
                 $task->start();
             }
@@ -369,7 +369,7 @@ final class Async
 
         if (!$task instanceof Fiber && !is_callable($task)) {
             throw new InvalidArgumentException(sprintf(
-                'Unsupported task type: %s. Expected Awaitable, Fiber, or callable.',
+                'Unsupported task type: %s. Expected AwaitableInterface, Fiber, or callable.',
                 get_debug_type($task)
             ));
         }
@@ -402,7 +402,7 @@ final class Async
      * @param bool $awaitable Whether to capture output and return value for later.
      * @param string|null $phpPath Optional PHP CLI binary path.
      *
-     * @return Awaitable Asynchronous process future.
+     * @return AwaitableInterface Asynchronous process future.
      * @throws RuntimeException If the task cannot be prepared or started.
      *
      * @see ProcessFuture
@@ -467,7 +467,7 @@ final class Async
         bool $autoStart = true,
         bool $awaitable = false,
         ?string $phpPath = null
-    ): Awaitable
+    ): AwaitableInterface
     {
         $future = (new ProcessFuture(pid: null))
             ->setAwaitable($awaitable)
@@ -495,7 +495,7 @@ final class Async
      * of `0` disables the limit. The delay controls the polling interval while
      * waiting for task completion.
      *
-     * @param Awaitable|Fiber|(callable():mixed) $task Task to wait for.
+     * @param AwaitableInterface|Fiber|(callable():mixed) $task Task to wait for.
      *   - Awaitable: waited using its native await implementation.
      *   - Fiber: resumed until completion.
      *   - callable: converted into a Fiber automatically.
@@ -548,9 +548,9 @@ final class Async
      * }
      * ```
      */
-    public static function await(Awaitable|Fiber|callable $task, int $timeout = 0, float|int $delay = 0.1): mixed
+    public static function await(AwaitableInterface|Fiber|callable $task, int $timeout = 0, float|int $delay = 0.1): mixed
     {
-        if($task instanceof Awaitable){
+        if($task instanceof AwaitableInterface){
             if (!$task->isStarted()) {
                 $task->start();
             }

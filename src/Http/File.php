@@ -19,11 +19,11 @@ use \Psr\Http\Message\StreamInterface;
 use Luminova\Components\Media\ImageInfo;
 use \Psr\Http\Message\UploadedFileInterface;
 use Luminova\Http\Config\UploadedFileConfig;
-use Luminova\Interface\{Arrayable, LazyObjectInterface};
 use Luminova\Utility\{Converter, Mime, Encoder, Validator};
+use Luminova\Interface\{ArrayableInterface, LazyObjectInterface};
 use Luminova\Exceptions\{RuntimeException, InvalidArgumentException};
 
-class File implements UploadedFileInterface, LazyObjectInterface, Arrayable
+class File implements UploadedFileInterface, LazyObjectInterface, ArrayableInterface
 {
     /**
      * Upload error file has not size.
@@ -286,7 +286,10 @@ class File implements UploadedFileInterface, LazyObjectInterface, Arrayable
         $body = (string) ($this->content ?? '');
         $this->content = null;
 
-        return $this->content = Stream::fromString($body, readOnly: true);
+        return $this->content = Stream::fromString(
+            $body, 
+            readOnly: true
+        );
     }
 
     /**

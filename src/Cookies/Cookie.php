@@ -14,11 +14,11 @@ namespace Luminova\Cookies;
 use \Stringable;
 use Luminova\Time\Time;
 use \App\Config\Cookie as CookieConfig;
-use Luminova\Base\Cookie as BaseCookie;
+use Luminova\Base\AbstractCookie;
 use Luminova\Exceptions\CookieException;
-use Luminova\Interface\{Arrayable, CookieInterface};
+use Luminova\Interface\{ArrayableInterface, CookieInterface};
 
-class Cookie extends BaseCookie implements CookieInterface, Stringable, Arrayable
+class Cookie extends AbstractCookie implements CookieInterface, Stringable, ArrayableInterface
 {
     /**
      * Cookie prefix.
@@ -122,18 +122,8 @@ class Cookie extends BaseCookie implements CookieInterface, Stringable, Arrayabl
 
         $this->name = $name;
         $this->value = $value;
-        $this->prefix = $this->passOption('prefix');
-        $this->domain = $this->passOption('domain');
-        $this->path = $this->passOption('path');
-        $this->expires = $this->passOption('expires');
-        $this->secure = $this->passOption('secure');
-        $this->httpOnly = $this->passOption('httponly');
-        $this->sameSite = $this->passOption('samesite');
-        $this->raw = $this->passOption('raw');
 
         $this->validateName();
-        $this->validatePrefix();
-        $this->validateSameSite();
 
         if($value !== ''){
             $this->setValue($value);
@@ -158,6 +148,19 @@ class Cookie extends BaseCookie implements CookieInterface, Stringable, Arrayabl
     public function setOptions(CookieConfig|array $options): self
     {
         $this->options = self::parseOptions($options);
+
+        $this->prefix = $this->passOption('prefix');
+        $this->domain = $this->passOption('domain');
+        $this->path   = $this->passOption('path');
+        $this->expires = $this->passOption('expires');
+        $this->secure  = $this->passOption('secure');
+        $this->httpOnly = $this->passOption('httponly');
+        $this->sameSite = $this->passOption('samesite');
+        $this->raw = $this->passOption('raw');
+
+        $this->validatePrefix();
+        $this->validateSameSite();
+
         return $this;
     }
 
@@ -381,12 +384,12 @@ class Cookie extends BaseCookie implements CookieInterface, Stringable, Arrayabl
             $this->getValue(), 
             $this->getPrefixedName(),
             [
-                'expires' => $this->getExpiry(),
-                'path' => $this->getPath(),
-                'domain' => $this->getDomain(),
-                'secure' => $this->isSecure(),
-                'httponly' => $this->isHttpOnly(),
-                'samesite' => $this->getSameSite()
+                'expires'   => $this->getExpiry(),
+                'path'      => $this->getPath(),
+                'domain'    => $this->getDomain(),
+                'secure'    => $this->isSecure(),
+                'httponly'  => $this->isHttpOnly(),
+                'samesite'  => $this->getSameSite()
             ]
         );
     }

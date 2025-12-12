@@ -15,11 +15,11 @@ use \Throwable;
 use Luminova\Runtime;
 use Luminova\Luminova;
 use Luminova\Config\Env;
-use Luminova\Base\Console;
 use Luminova\Command\Terminal;
 use Luminova\Storage\Filesystem;
 use Luminova\Command\Utils\Color;
 use Luminova\Foundation\Module\Caller;
+use Luminova\Base\Cli\AbstractConsole;
 use Luminova\Interface\DatabaseDriverInterface;
 use Luminova\Database\{Seeder, Query\Builder, Migration};
 use function Luminova\Funcs\{
@@ -27,7 +27,7 @@ use function Luminova\Funcs\{
     get_class_name
 };
 
-class Database extends Console 
+class Database extends AbstractConsole 
 {
     /**
      * {@inheritdoc}
@@ -165,7 +165,7 @@ class Database extends Console
         $context = $this->input->getAnyOption('lock', 'l', null);
         $class = $this->input->getAnyOption('class', 'c');
 
-        if ($class === true || !$class) {
+        if ($class === true || empty($class)) {
             Terminal::error(
                 "Class name required argument '--class=Foo'."
             );
@@ -717,7 +717,10 @@ class Database extends Console
 
             /** @var DatabaseDriverInterface $db */
             $db = Runtime::get(Runtime::DROP_TRANSACTION);
-            $inTransaction = ($db instanceof DatabaseDriverInterface && $db->inTransaction());
+            $inTransaction = (
+                $db instanceof DatabaseDriverInterface 
+                && $db->inTransaction()
+            );
 
             if (Runtime::get(Runtime::MIGRATION_SUCCESS) === true) {
                 if ($inTransaction) {
@@ -745,9 +748,14 @@ class Database extends Console
             );
         } catch (Throwable $e) {
             $db = Runtime::get(Runtime::DROP_TRANSACTION);
-            if ($db instanceof DatabaseDriverInterface && $db->inTransaction()) {
+
+            if (
+                $db instanceof DatabaseDriverInterface 
+                && $db->inTransaction()
+            ) {
                 $db->rollback();
             }
+
             Terminal::writeln(
                     sprintf(
                     '[%s] Migration failed: %s', 
@@ -802,7 +810,7 @@ class Database extends Console
      *
      * @param mixed $class The class name of the migration to rollback.
      * @param bool $noBackup Whether no backup flag is passed.
-     * @param bool $noInvokes Whether to ignore invoking invokers.
+     * @param bool $invokes Whether to ignore invoking invokers.
      * @param int|string|null $input Pass input version number to invoke invokers.
      *
      * @return int Returns STATUS_SUCCESS on successful rollback, STATUS_ERROR on failure.
@@ -1252,7 +1260,6 @@ class Database extends Console
         bool $warn = false
     ): array
     {
-        $headers = ['Version', 'Backup', $title . ' Date'];
         $versions = [];
         $rows = [];
         $metadata = $lock[$className]['metadata'] ?? [];
@@ -1279,7 +1286,10 @@ class Database extends Console
         }
 
         if ($rows !== []) {
-            Terminal::print(Terminal::table($headers, $rows, null, 'green'));
+            Terminal::print(Terminal::table(
+                $rows, 
+                headerColor: 'green'
+            ));
         } else {
             Terminal::writeln(
                 sprintf(

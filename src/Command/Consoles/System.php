@@ -16,14 +16,14 @@ use \App\Kernel;
 use \SplFileObject;
 use Luminova\Luminova;
 use Luminova\Config\Env;
-use Luminova\Base\Console;
 use Luminova\Command\Terminal;
 use Luminova\Command\Utils\Text;
 use Luminova\Storage\Filesystem;
 use Luminova\Command\Utils\Color;
 use Luminova\Security\Encryption\Key;
+use Luminova\Base\Cli\AbstractConsole;
 
-class System extends Console 
+class System extends AbstractConsole 
 {
     /**
      * {@inheritdoc}
@@ -537,7 +537,7 @@ class System extends Console
 
             Terminal::writeln(
                 Text::padding('Output File:', 15, Text::LEFT)
-                . Color::style(Env::file(false), 'cyan')
+                . Color::style(Env::file(), 'cyan')
             );
 
             return STATUS_SUCCESS;

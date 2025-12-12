@@ -13,8 +13,8 @@ namespace Luminova\Http;
 
 use \Stringable;
 use \App\Config\Browser;
-use Luminova\Config\Configuration;
-use Luminova\Interface\{Arrayable, LazyObjectInterface};
+use Luminova\Base\AbstractConfig;
+use Luminova\Interface\{ArrayableInterface, LazyObjectInterface};
 
 /**
  * Accessors for parsed user-agent details.
@@ -39,7 +39,7 @@ use Luminova\Interface\{Arrayable, LazyObjectInterface};
  * @method bool isWindows()              Test if user-agent matches windows.
  * @method bool isIos()                  Test if user-agent matches IOS.
  */
-class UserAgent implements LazyObjectInterface, Stringable, Arrayable
+class UserAgent implements LazyObjectInterface, Stringable, ArrayableInterface
 {
     /**
      * Whether the user agent represents a browser.
@@ -230,7 +230,7 @@ class UserAgent implements LazyObjectInterface, Stringable, Arrayable
      *
      * @param string|null $useragent Optional user agent string to parse. 
      *                               Defaults to the current HTTP request's user agent if not provided.
-     * @param Browser<Configuration>|null $config Optional app browser configuration object to use when:
+     * @param Browser<AbstractConfig>|null $config Optional app browser configuration object to use when:
      *                                   - Testing {@see self::isRobot()}
      *                                   - Testing {@see self::isMobile()}
      *                                   - Testing {@see self::isTrusted()}
@@ -251,7 +251,7 @@ class UserAgent implements LazyObjectInterface, Stringable, Arrayable
      */
     public function __construct(
         protected ?string $useragent = null, 
-        protected ?Configuration $config = null
+        protected ?AbstractConfig $config = null
     )
     {
         $this->useragent ??= self::getDefaultAgent();

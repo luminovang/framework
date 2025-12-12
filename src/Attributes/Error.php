@@ -70,7 +70,7 @@ final class Error
      * fn(
      *      int $status, 
      *      Luminova\Routing\Segments $segments, 
-     *      Luminova\Foundation\Core\Application $app
+     *      Luminova\Foundation\Core\AbstractApplication $app
      * ):int
      * ```
      *
@@ -78,16 +78,17 @@ final class Error
      * 
      * ```php
      * namespace App\Controllers\Http;
-     * use Luminova\Base\Controller;
+     * 
      * use Luminova\Attributes\Error;
      * use App\Errors\Controllers\AppError;
+     * use Luminova\Base\Http\AbstractController;
      *
      * // Global websites error handler
      * #[Error(pattern: '/', onError: [AppError::class, 'onTrigger'])] 
      * 
      * // Custom for URI prefix
      * #[Error('user', pattern: '/user/', onError: [AppError::class, 'handler'])]
-     * class MyController extends Controller {
+     * class MyController extends AbstractController {
      *      // Controller implementation
      * }
      * ```

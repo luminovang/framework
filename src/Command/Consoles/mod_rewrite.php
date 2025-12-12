@@ -32,17 +32,14 @@ $_LUMINOVA['SERVER_SOFTWARE'] = sprintf(
     PHP_VERSION
 );
 
-// Identify the Luminova-managed PHP development server.
 putenv('LUMINOVA_PHP_CLI_SERVER=' . $_LUMINOVA['NOVAKIT_VERSION']);
 putenv('RUNTIME_ENV=novakit');
 putenv('SERVER_SOFTWARE=' . $_LUMINOVA['SERVER_SOFTWARE']);
 
-// CLI execution does not require HTTP request handling.
 if (in_array(PHP_SAPI, ['cli', 'phpdbg'], true)) {
     return;
 }
 
-// Set Luminova development server request variables.
 $_SERVER['SCRIPT_NAME'] = '/index.php';
 $_SERVER['RUNTIME_ENV'] = 'novakit';
 $_SERVER['LUMINOVA_VERSION'] = $_LUMINOVA['LUMINOVA_VERSION'];
@@ -134,6 +131,5 @@ if ($REQUEST_URI !== '/' && !str_contains($REQUEST_URI, "\0")) {
     }
 }
 
-// Forward the request to Luminova's front controller.
 require "{$DOCUMENT_ROOT}/index.php";
 exit(0);

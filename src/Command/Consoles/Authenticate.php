@@ -13,14 +13,14 @@ namespace Luminova\Command\Consoles;
 
 use Luminova\Runtime;
 use Luminova\Luminova;
-use Luminova\Base\Console;
 use Luminova\Command\Terminal;
 use Luminova\Security\Password;
 use Luminova\Storage\Filesystem;
 use Luminova\Database\Query\Builder;
 use Luminova\Security\Encryption\Key;
+use Luminova\Base\Cli\AbstractConsole;
 
-class Authenticate extends Console 
+class Authenticate extends AbstractConsole 
 {
     /**
      * {@inheritdoc}

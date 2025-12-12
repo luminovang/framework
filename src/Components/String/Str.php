@@ -898,7 +898,11 @@ class Str implements Stringable, ArrayAccess, PrototypeableInterface
     public function search(string $pattern): int
     {
         if (preg_match($pattern, $this->valueOf, $matches, PREG_OFFSET_CAPTURE)) {
-            return $matches[0][1];
+            $result = $matches[0][1] ?? -1;
+
+            if(is_numeric($result)){
+                return (int) $result;
+            }
         }
 
         return -1;
@@ -1191,7 +1195,7 @@ class Str implements Stringable, ArrayAccess, PrototypeableInterface
      * @param int $index 0-based position of the character.
      *
      * @return static Return a new `Str` instance containing the character, or empty if out of range.
-     * @see at()
+     * @see self::at()
      *
      * @example - Example:
      * ```php
@@ -1200,7 +1204,7 @@ class Str implements Stringable, ArrayAccess, PrototypeableInterface
      * echo Str::of('Hello')->charAt(10);  // ""
      * ```
      */
-    public function charAt(int $index): string
+    public function charAt(int $index): static
     {
         if ($index < 0 || $index >= $this->length()) {
             return new static('');
@@ -1226,14 +1230,15 @@ class Str implements Stringable, ArrayAccess, PrototypeableInterface
     public function charCodeAt(int $index): ?int
     {
         $char = $this->charAt($index);
+
         if ($char === '') {
             return null;
         }
 
-        $utf16 = mb_convert_encoding($char, 'UTF-16BE', 'UTF-8');
+        $utf16 = mb_convert_encoding($char->toString(), 'UTF-16BE', 'UTF-8');
 
         if(!$utf16){
-            return mb_ord($char, 'UTF-8') ?: null;
+            return mb_ord($char->toString(), 'UTF-8') ?: null;
         }
 
         return unpack('n', $utf16)[1] ?? null;
@@ -1259,14 +1264,15 @@ class Str implements Stringable, ArrayAccess, PrototypeableInterface
     public function codePointAt(int $index): ?int
     {
         $char = $this->charAt($index);
+
         if ($char === '') {
             return null;
         }
 
-        $utf16 = mb_convert_encoding($char, 'UTF-16BE', 'UTF-8');
+        $utf16 = mb_convert_encoding($char->toString(), 'UTF-16BE', 'UTF-8');
 
         if(!$utf16){
-            return mb_ord($char, 'UTF-8') ?: null;
+            return mb_ord($char->toString(), 'UTF-8') ?: null;
         }
 
         $bytes = unpack('n*', $utf16);

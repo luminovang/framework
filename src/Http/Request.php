@@ -27,7 +27,7 @@ use Luminova\Http\{Header, Server, UserAgent};
 use Luminova\Http\Attribution\{UTM, UTMClient};
 use Luminova\Exceptions\SecurityException;
 use Luminova\Interface\{
-    Arrayable, 
+    ArrayableInterface, 
     RequestInterface, 
     CookieJarInterface,
     LazyObjectInterface
@@ -59,7 +59,7 @@ use Luminova\Interface\{
  * @method mixed getLock(string $field, mixed $default = null)      Get value from LOCK request.
  * @method mixed getUnlock(string $field, mixed $default = null)    Get value from UNLOCK request.
  */
-final class Request implements RequestInterface, LazyObjectInterface, Stringable, Arrayable
+final class Request implements RequestInterface, LazyObjectInterface, Stringable, ArrayableInterface
 {
     /**
      * URL query parameters.
@@ -150,10 +150,8 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
         ?string $protocolVersion = null
     ): self 
     {
-        static $singleton;
-
-        if(!$singleton instanceof RequestInterface){
-            $singleton = new self(
+        if(!self::$instance instanceof RequestInterface){
+            self::$instance = new self(
                 $method,
                 $uri,
                 $body,
@@ -165,7 +163,7 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
             );
         }
 
-        return $singleton;
+        return self::$instance;
     }
 
     /**
@@ -558,7 +556,9 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
      */
     public function getMethod(): string
     {
-        return $this->method ??= strtoupper($this->server->get('REQUEST_METHOD', ''));
+        return $this->method ??= strtoupper(
+            $this->server->get('REQUEST_METHOD', '')
+        );
     }
 
     /**
@@ -566,8 +566,7 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
      */
     public function getMethodOverride(): ?string
     {
-        $override = $this->header->get('X-Http-Method-Override') 
-            ?? $this->server->get('HTTP_X_HTTP_METHOD_OVERRIDE');
+        $override = $this->header->get('X-Http-Method-Override');
 
         return $override ? strtoupper(trim($override)) : null;
     }
@@ -799,7 +798,6 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
 
         if($this->isTrustedProxy()){
             $port = $this->header->get('X-Forwarded-Port')
-                ?? $this->server->get('HTTP_X_FORWARDED_PORT')
                 ?? null;
         }
 
@@ -1013,8 +1011,31 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
      */
     public function isSecure(): bool
     {
-        return $this->server->get('HTTPS') !== 'off' 
-            || $this->server->get('SERVER_PORT') === 443;
+        $https = $this->server->get('HTTPS');
+
+        if (
+            (
+                $https !== '' 
+                && $https !== 'off' 
+                && $https !== '0'
+            )
+            || $this->server->get('SERVER_PORT') === 443
+            || strtolower((string) $this->server->get('REQUEST_SCHEME', '')) === 'https'
+        ) {
+            return true;
+        }
+
+        $proto = $this->header->get('X-Forwarded-Proto', '');
+
+        if ($proto === '' || !$this->isTrustedProxy()) {
+            return false;
+        }
+
+        $protocol = strtolower(trim(
+            explode(',', $proto)[0]
+        ));
+
+        return $protocol === 'https';
     }
 
     /**
@@ -1045,7 +1066,7 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
     {
         $prefetch = $this->header->get('Purpose')
             ?? $this->header->get('X-Moz')
-            ?? $this->server->get('HTTP_X_REQUESTED_WITH');
+            ?? $this->header->get('X-Requested-With');
 
         return $prefetch !== '' 
             && $prefetch !== null 
@@ -1057,8 +1078,7 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
      */
     public function isXmlHttpRequest(): bool
     {
-        $ajax = $this->header->get('X-Requested-With')
-            ?? $this->server->get('HTTP_X_REQUESTED_WITH');
+        $ajax = $this->header->get('X-Requested-With');
 
         return $ajax !== '' 
             && $ajax !== null
@@ -1134,7 +1154,10 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
             return true;
         }
 
-        return IP::isTrustedProxy();
+        $remote = $this->server->get('REMOTE_ADDR', '');
+
+        return $remote !== '' 
+            && IP::isTrustedProxy($remote);
     }
 
     /**

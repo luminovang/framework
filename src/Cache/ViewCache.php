@@ -619,7 +619,6 @@ final class ViewCache
                 $headers['Last-Modified'] = gmdate("D, d M Y H:i:s") . ' GMT';
                 $headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0';
                 $headers['Pragma']        = 'no-cache';
-                $headers['Cache-Control2'] = 'post-check=0, pre-check=0';
 
                 return $headers;
             }

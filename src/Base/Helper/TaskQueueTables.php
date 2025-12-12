@@ -13,7 +13,7 @@ namespace Luminova\Base\Helper;
 
 use Luminova\Interface\DatabaseDriverInterface;
 
-final class QueueTables
+final class TaskQueueTables
 {
     /**
      * @param DatabaseDriverInterface $db

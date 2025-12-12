@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace Luminova\Database\Query\Helpers;
 
 use Throwable;
-use Luminova\Base\Model;
 use Luminova\Database\Query\Builder;
+use Luminova\Base\Database\AbstractModel;
 use Luminova\Components\Collections\Collection;
 use Luminova\Exceptions\{RuntimeException, DatabaseException};
 
@@ -57,10 +57,10 @@ class QueryModel
      * Stores the provided model instance and initializes the model definition
      * metadata used by the database layer for query operations.
      *
-     * @param Model $model Model instance containing table configuration,
+     * @param AbstractModel $model Model instance containing table configuration,
      *                     attributes, and query-related settings.
      */
-    public function __construct(private Model $model)
+    public function __construct(private AbstractModel $model)
     {
         $this->definition = $model->getDefinition();
     }
@@ -197,7 +197,7 @@ class QueryModel
      *
      * @param array<string,mixed> $attributes Associative array of column names and values.
      *
-     * @return Model|null Returns instance of model if record was created successfully, otherwise `null`.
+     * @return AbstractModel|null Returns instance of model if record was created successfully, otherwise `null`.
      * @throws RuntimeException If the model has no primary key, the data is empty,
      *                          or contains columns that are not allowed by `$insertable`.
      *
@@ -206,7 +206,7 @@ class QueryModel
      * > **Note:**
      * > Attributes are synchronized with the current model after record was created.
      */
-    public function create(array $attributes): ?Model
+    public function create(array $attributes): ?AbstractModel
     {
         if ($attributes === []) {
             throw new RuntimeException('The insert attributes cannot be empty.');
@@ -261,7 +261,7 @@ class QueryModel
             return false;
         }
 
-        $this->model->assertColumnsAllowed($values, Model::TYPE_INSERT);
+        $this->model->assertColumnsAllowed($values, AbstractModel::TYPE_INSERT);
         $tbl = Builder::table($this->definition->table)
             ->useConnection($this->model->getConnection());
 
@@ -291,14 +291,14 @@ class QueryModel
      * @param string|int|null $identifier Record identifier. If `null`, the model  identifier is used.
      * @param array<string,mixed> $attributes Associative array of column names and  values to update.
      *
-     * @return Model|null Returns instance of model if record was updated successfully, otherwise `null`.
+     * @return AbstractModel|null Returns instance of model if record was updated successfully, otherwise `null`.
      * @throws RuntimeException If the update data contains columns that are not
      *                          allowed by `$updatable`.
      * 
      * > **Note:**
      * > Attributes are synchronized with the current model after record was updated.
      */
-    public function update(string|int|null $identifier, array $attributes): ?Model  
+    public function update(string|int|null $identifier, array $attributes): ?AbstractModel  
     {
         if($this->model->isReadOnly()){
             return null;
@@ -312,7 +312,7 @@ class QueryModel
             );
         }
 
-        $this->model->assertColumnsAllowed($attributes, Model::TYPE_UPDATE);
+        $this->model->assertColumnsAllowed($attributes, AbstractModel::TYPE_UPDATE);
 
         $result = Builder::table($this->definition->table)
             ->useConnection($this->model->getConnection())
@@ -340,7 +340,7 @@ class QueryModel
      * @param string|null $cacheKey Optional cache key. If `null`, a stable cache
      *                              key is generated from the request URI and query state.
      *
-     * @return Model|object|mixed Returns the matching record, 
+     * @return AbstractModel|object|mixed Returns the matching record, 
      *                                or `false` if no identifier is available.
      * @throws DatabaseException If the query fails.
      *
@@ -373,7 +373,7 @@ class QueryModel
      * Retrieves records from the model's table using the configured result type.
      * Results can be limited, offset, and optionally cached.
      * 
-     * @template T of Model|object
+     * @template T of AbstractModel|object
      *
      * @param array<int,string>|null $columns Columns to retrieve. If `null`, the
      *                                        model's configured columns are used.
@@ -648,7 +648,7 @@ class QueryModel
      * @param string|null $cacheKey Optional cache key. When `null`, a stable cache
      *                              key is generated from the query state.
      *
-     * @return Collection|Model|mixed Returns matching records based on the configured model result
+     * @return Collection|AbstractModel|mixed Returns matching records based on the configured model result
      *               type, or `false` when the keyword is empty or no searchable
      *               columns are configured.
      *

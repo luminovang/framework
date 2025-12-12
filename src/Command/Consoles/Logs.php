@@ -15,11 +15,11 @@ use \Exception;
 use \SplFileObject;
 use Luminova\Luminova;
 use Luminova\Config\Env;
-use Luminova\Base\Console;
 use Luminova\Command\Terminal;
 use Luminova\Command\Utils\Color;
+use Luminova\Base\Cli\AbstractConsole;
 
-class Logs extends Console 
+class Logs extends AbstractConsole 
 {
     /**
      * {@inheritdoc}

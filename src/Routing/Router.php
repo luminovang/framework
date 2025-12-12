@@ -25,7 +25,6 @@ use \ReflectionFunction;
 use \ReflectionUnionType;
 use \ReflectionNamedType;
 use Luminova\Http\Header;
-use Luminova\Base\Command;
 use Luminova\Logger\Logger;
 use Luminova\Template\View;
 use Luminova\Command\Terminal;
@@ -36,10 +35,12 @@ use Luminova\Debugger\Performance;
 use \App\Errors\Controllers\AppError;
 use Luminova\Command\Consoles\Commands;
 use \Psr\Http\Message\ResponseInterface;
-use Luminova\Foundation\Core\Application;
+use Luminova\Base\Cli\AbstractController;
 use Luminova\Attributes\Internal\Compiler;
-use Luminova\Routing\{DI, Prefix, Segments};
+use Luminova\Foundation\Core\AbstractApplication;
+use Luminova\Routing\{DependencyResolver, Prefix, Segments};
 use Luminova\Exceptions\{ErrorCode, LuminovaException, RouterException, ClassException};
+use Luminova\Http\HttpStatus;
 use Luminova\Interface\{
     RoutableInterface, 
     RouterInterface, 
@@ -175,25 +176,25 @@ final class Router implements RouterInterface
     /**
      * Undocumented variable
      *
-     * @var Application|null
+     * @var AbstractApplication|null $app
      */
-    private static ?Application $app = null;
+    private static ?AbstractApplication $app = null;
 
     /**
      * Initializes Luminova Router.
      * 
      * The initialization sets up request handling properties and rest routes state.
      * 
-     * @param Application|null $app Instance of core application class.
+     * @param AbstractApplication|null $app Instance of core application class.
      */
-    public function __construct(?Application $app = null)
+    public function __construct(?AbstractApplication $app = null)
     {
         self::$useDependencyInjection ??= Env::get(
             'feature.route.dependency.injection', 
             false
         );
 
-        if($app instanceof Application){
+        if($app instanceof AbstractApplication){
             self::$app = $app;
         }
 
@@ -207,7 +208,7 @@ final class Router implements RouterInterface
     /**
      * {@inheritdoc}
      */
-    public function setApplication(Application $app): self 
+    public function setApplication(AbstractApplication $app): self 
     {
         self::$app = $app;
         return $this;
@@ -808,7 +809,7 @@ final class Router implements RouterInterface
             (static function (
                 string $prefix,
                 string $filepath,
-                Application $app
+                AbstractApplication $app
             ): void {
                 require_once $filepath;
             })($prefix, $filepath, self::getApp());
@@ -825,7 +826,7 @@ final class Router implements RouterInterface
      * the controller's `onTrigger` handler before falling back to custom 
      * error routes or default error output.
      *
-     * @param int  $status HTTP status code to send (default: 404).
+     * @param int $status HTTP status code to send (default: 404).
      * @param bool $global Whether to invoke the global error handler first.
      *                     If true, calls `AppError::onTrigger()` before checking other handlers.
      *
@@ -921,11 +922,11 @@ final class Router implements RouterInterface
     /**
      * Application object.
      *
-     * @return Application
+     * @return AbstractApplication
      */
-    private static function getApp(): Application
+    private static function getApp(): AbstractApplication
     {
-        if(!self::$app instanceof Application){
+        if(!self::$app instanceof AbstractApplication){
             self::$app = Kernel::resolve(
                 Kernel::SERVICE_APPLICATION, 
                 shared: true
@@ -936,7 +937,7 @@ final class Router implements RouterInterface
     }
 
     /**
-     * Normalize a callback into a [class, method] array format.
+     * Resolve a callback into a [class, method] array format.
      *
      * Supports different notations:
      * - ['ClassName', 'method'] (standard array callable)
@@ -948,7 +949,7 @@ final class Router implements RouterInterface
      * 
      * @return array{0:?string,1:?string} Returns a [class, method] pair if invalid.
      */
-    private static function getClassHandler(array|string $callback): array
+    private static function resolveClassHandler(array|string $callback): array
     {
         if (is_array($callback)) {
             return $callback + [null, null];
@@ -961,7 +962,11 @@ final class Router implements RouterInterface
         };
 
         if ($annotation === null) {
-            return $callback 
+            if(!$callback || !class_exists($callback)){
+                return [null, null];
+            }
+
+            return method_exists($callback, '__invoke')
                 ? [$callback, '__invoke'] 
                 : [null, null];
         }
@@ -986,7 +991,10 @@ final class Router implements RouterInterface
      */
     private static function findClassNamespace(string $className): string
     {
-        if (str_contains($className, '\\') || class_exists($className)) {
+        if (
+            str_contains($className, '\\') 
+            || class_exists($className)
+        ) {
             return $className;
         }
 
@@ -1881,7 +1889,7 @@ final class Router implements RouterInterface
             );
         }
 
-        [$namespace, $method] = self::getClassHandler($callback);
+        [$namespace, $method] = self::resolveClassHandler($callback);
 
         if (!$namespace || !$method) {
             return STATUS_ERROR;
@@ -2055,15 +2063,23 @@ final class Router implements RouterInterface
         bool $isHttpMiddleware
     ): int
     {
+        if(is_int($response)){
+            return (int) $response;
+        }
+
         if($response instanceof ContentResponseInterface){
+            if(
+                $isHttpMiddleware 
+                && !$response->isFailed() 
+                && !HttpStatus::isSuccess($response->getStatusCode())
+            ){
+                $response->asFailed();
+            }
+
             return $response->output();
         }
 
         if(!$response instanceof ResponseInterface){
-            if(is_int($response)){
-                return (int) $response;
-            }
-
             if (Runtime::isProduction()) {
                 return STATUS_ERROR;
             }
@@ -2076,31 +2092,37 @@ final class Router implements RouterInterface
             );
         }
 
-        $status = $response->getStatusCode();
         $contents = '';
+        $status = $response->getStatusCode();
+        $headers = $response->getHeaders();
 
-        if(self::$method !== 'HEAD'){
-            $contents = (string) $response->getBody()->getContents();
-            
-            if ($contents === '' && $status !== 204 && $status !== 304) {
-                $status = 204;
-            }
+        if(self::$method !== 'HEAD' && $status !== 204){
+            $contents = (string) $response->getBody()
+                ->getContents();
+
+            $headers['Content-Length'] = strlen($contents);
+        }
+
+        $isNoContents = ($contents === '' || $status === 204 || $status === 304);
+
+        if ($isNoContents) {
+            $status = ($status !== 304) ? 204 : $status;
+
+            unset(
+                $headers['Content-Type'], 
+                $headers['Content-Length']
+            );
         }
 
         Runtime::cleanOutputBuffers('all');
         Runtime::setOutputHandler(true);
-        Header::send($response->getHeaders(), status: $status);
-    
-        $isFailedMiddleware = ($isHttpMiddleware && ($status === 500 || $status === 401));
+        Header::send($headers, status: $status);
 
-        if ($contents === '' || $status === 204 || $status === 304) {
-            return $isFailedMiddleware
-                ? STATUS_ERROR 
-                : STATUS_SILENCE;
+        if (!$isNoContents) {
+            echo $contents;
         }
 
-        echo $contents;
-        return $isFailedMiddleware
+        return ($isHttpMiddleware && !HttpStatus::isSuccess($status))
             ? STATUS_ERROR 
             : STATUS_SUCCESS;
     }
@@ -2328,7 +2350,7 @@ final class Router implements RouterInterface
             if ($isCommand) {
                 if (
                     $uriPrefix === $prefix 
-                    && self::withCommandRoute($context, $prefix, $this)
+                    && self::withCommandRoute($context, $prefix)
                 ) {
                     break;
                 }
@@ -2435,7 +2457,7 @@ final class Router implements RouterInterface
     /**
      * Invoke class using reflection method.
      *
-     * @param Command $instance Command controller object.
+     * @param AbstractController $instance Command controller object.
      * @param array $arguments Pass arguments to reflection method.
      * @param string $className Invoking class name.
      * @param ReflectionMethod $caller Controller class method.
@@ -2444,7 +2466,7 @@ final class Router implements RouterInterface
      * @return int Return result from command controller method.
      */
     private static function invokeCommandArgs(
-        Command $instance,
+        AbstractController $instance,
         array $arguments, 
         string $className, 
         ReflectionMethod $caller,
@@ -2453,15 +2475,15 @@ final class Router implements RouterInterface
     {
         $id = '_about_' . $instance->name;
         $arguments[$id] = [
-            'class' => $className, 
-            'group' => $instance->group,
-            'name' => $instance->name,
-            'description' => $instance->description,
-            'aliases' => [],
-            'usages' => $instance->usages,
-            'options' => $instance->options,
-            'examples' => $instance->examples,
-            'users' => $instance->users,
+            'class'     => $className, 
+            'group'     => $instance->group,
+            'name'      => $instance->name,
+            'aliases'   => [],
+            'usages'    => $instance->usages,
+            'options'   => $instance->options,
+            'examples'  => $instance->examples,
+            'users'     => $instance->users,
+            'description'    => $instance->description,
             'authentication' => $instance->authentication,
         ];
 
@@ -2590,14 +2612,14 @@ final class Router implements RouterInterface
         mixed $default = self::NO_DEFAULT_VALUE
     ): ?object 
     {
-        if(DI::isBound($class)){
-            return DI::resolve($class);
+        if(DependencyResolver::isBound($class)){
+            return DependencyResolver::resolve($class);
         }
 
         $instance = match ($class) {
             View::class             => new View(self::getApp()),
             Router::class           => self::getApp()->router,
-            Application::class      => self::getApp(),
+            AbstractApplication::class => self::getApp(),
             \App\Application::class => \App\Application::getInstance(),
             RouterInterface::class  => Kernel::resolve(
                 Kernel::SERVICE_ROUTING, 
@@ -2651,9 +2673,9 @@ final class Router implements RouterInterface
             }
         } catch(Throwable){}
 
-        if(DI::has($class)){
+        if(DependencyResolver::has($class)){
             try{
-                $result = DI::resolve($class);
+                $result = DependencyResolver::resolve($class);
 
                 if(is_object($result)){
                     return $result;

@@ -15,12 +15,12 @@ use \Throwable;
 use Luminova\Runtime;
 use Luminova\Luminova;
 use Luminova\Logger\Logger;
-use Luminova\Interface\Awaitable;
-use Luminova\Command\{Worker, Terminal};
 use function Luminova\Funcs\temp_dir;
+use Luminova\Command\{Worker, Terminal};
+use Luminova\Interface\AwaitableInterface;
 use Luminova\Exceptions\{LuminovaException, RuntimeException, InvalidArgumentException};
 
-final class ProcessFuture implements Awaitable
+final class ProcessFuture implements AwaitableInterface
 {
     /**
      * @var bool $suspended

@@ -126,8 +126,8 @@ class Document
     /**
      * Generates a calendar for a specified month and year, highlighting important seasonal days.
      * 
-     * @param string|null $year The year for which the calendar is generated (default: `currentYear`).
-     * @param string|null $month The month for which the calendar is generated (default: `currentMonth`).
+     * @param int|null $year The year for which the calendar is generated (default: `currentYear`).
+     * @param int|null $month The month for which the calendar is generated (default: `currentMonth`).
      * @param DateTimeZone|string|null $timezone  The timezone to be used for date calculations (default: `systemTimezone`).
      * @param array $season_days An optional array of names representing significant days or events in the season.
      * @param int $season_start_month  The starting month of the season (1-12) (default: `January`).
@@ -137,16 +137,17 @@ class Document
      * @throws DateTimeException Throws if invalid calendar date format is provided.
      */
     public static function calendar( 
-        ?string $year = null, 
-        ?string $month = null,
+        ?int $year = null, 
+        ?int $month = null,
         DateTimeZone|string|null $timezone = null,
         array $season_days = [],
         int $season_start_month = 1,
         int $season_start_day = 3
     ): string|bool
     {
-        $month ??= date('n');
-        $year ??= date('Y');
+        $month = (int) ($month ?? date('n'));
+        $year = (int) ($year ?? date('Y'));
+
         $calendar = Time::calendar($month, $year, $timezone);
 
         if(!$calendar){
@@ -205,7 +206,8 @@ class Document
         }
         $html .= '</tbody>';
         $html .= '<tfoot class="lmv-calendar-head" style="background-color: #3a3a3b;color: #fff;">';
-        $html .= '<tr><th colspan="7" align="center" style="border-color: #3a3a3b;">' . Time::month($month) . ', ' . $year . ' Calender</th></tr>';
+        $html .= '<tr><th colspan="7" align="center" style="border-color: #3a3a3b;">' 
+            . Time::month((int) $month) . ', ' . $year . ' Calender</th></tr>';
         $html .= '</tfoot>';
         $html .= '</table>';
 

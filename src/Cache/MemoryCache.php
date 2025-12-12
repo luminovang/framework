@@ -16,12 +16,12 @@ use \Throwable;
 use \App\Kernel;
 use \DateInterval;
 use \DateTimeInterface;
-use Luminova\Base\Cache;
 use Luminova\Config\Env;
+use Luminova\Base\AbstractCache;
 use Luminova\Exceptions\CacheException;
 use Luminova\Exceptions\RuntimeException;
 
-final class MemoryCache extends Cache
+final class MemoryCache extends AbstractCache
 {
     /**
      * Singleton instance returned by `getInstance()`.
@@ -68,7 +68,7 @@ final class MemoryCache extends Cache
      * - `memcached.persistent.id`   (default: `'default'`)
      * - `memcached.key.prefix`      (default: none)
      *
-     * @param string|null $storage      Cache storage name. When null, call `setStorage()` before
+     * @param string|null $storage Cache storage name. When null, call `setStorage()` before
      *                                  performing any cache operations (default: null).
      * @param string|null $persistentId Persistent connection identifier for connection pooling.
      *                                  Falls back to the `memcached.persistent.id` env variable,

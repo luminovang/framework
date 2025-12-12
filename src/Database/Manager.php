@@ -78,7 +78,8 @@ final class Manager implements LazyObjectInterface
         }
 
         $columns = ($columns === ['*'])  ? '*' : implode(", ", $columns);
-        $values = $this->db->query("SELECT {$columns} FROM {$this->table}")->fetch('all', FETCH_ASSOC);
+        $values = $this->db->query("SELECT {$columns} FROM {$this->table}")
+            ->fetch(RETURN_ALL, FETCH_ASSOC);
 
         if (!empty($values)) {
             if($as === 'csv'){

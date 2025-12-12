@@ -19,9 +19,9 @@ use \DateInterval;
 use Luminova\Runtime;
 use Luminova\Luminova;
 use \DateTimeImmutable;
-use Luminova\Base\Cache;
 use Luminova\Cache\FileCache;
 use Luminova\Http\Network\IP;
+use Luminova\Base\AbstractCache;
 use \Predis\Client as PredisClient;
 use \Psr\SimpleCache\CacheInterface;
 use function Luminova\Funcs\response;
@@ -145,7 +145,7 @@ class RateLimiter implements LazyObjectInterface
      * - `Redis`: PHP Redis extension instance.
      * - `PredisClient`: Predis library instance.
      *
-     * @param CacheItemPoolInterface|CacheInterface|Cache|Memcached|PredisClient|Redis|null $cache
+     * @param CacheItemPoolInterface|CacheInterface|AbstractCache|Memcached|PredisClient|Redis|null $cache
      *        Optional cache instance. If null, the default Luminova file-based cache will be used.
      * @param int $limit Maximum number of allowed requests within the TTL window (Default: 10).
      * @param DateInterval|int $ttl Time-to-live for request tracking, in seconds or as a DateInterval (default: 60).
@@ -178,7 +178,7 @@ class RateLimiter implements LazyObjectInterface
      * ```
      */
     public function __construct(
-        private CacheItemPoolInterface|CacheInterface|Cache|Memcached|PredisClient|Redis|null $cache = null,
+        private CacheItemPoolInterface|CacheInterface|AbstractCache|Memcached|PredisClient|Redis|null $cache = null,
         private int $limit = 10,
         DateInterval|int $ttl = 60,
         private string $persistentId = ''
@@ -209,12 +209,14 @@ class RateLimiter implements LazyObjectInterface
      * 
      * If no cache is set explicitly, the default fallback is Luminova's file-based cache.
      *
-     * @param CacheItemPoolInterface|CacheInterface|Cache|Memcached|PredisClient|Redis $cache The cache instance used 
+     * @param CacheItemPoolInterface|CacheInterface|AbstractCache|Memcached|PredisClient|Redis $cache The cache instance used 
      *          to store limiter data.
      * 
      * @return self Returns the instance of RateLimiter class.
      */
-    public function setCache(CacheItemPoolInterface|CacheInterface|Cache|Memcached|PredisClient|Redis $cache): self 
+    public function setCache(
+        CacheItemPoolInterface|CacheInterface|AbstractCache|Memcached|PredisClient|Redis $cache
+    ): self 
     {
         $this->cache = $cache;
         return $this;
@@ -228,6 +230,7 @@ class RateLimiter implements LazyObjectInterface
     public function getHeaders(): array 
     {
         $reset = $this->getReset();
+
         $this->headers = ['X-RateLimit-Remaining' => $this->remaining];
         $this->headers['X-RateLimit-Reset'] = $reset;
         $this->headers['X-RateLimit-Limit'] = $this->getLimit();
@@ -614,7 +617,10 @@ class RateLimiter implements LazyObjectInterface
         $this->response['type'] = $type;
 
         if ($type !== 'json' && is_array($body)) {
-            $body = json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+            $body = json_encode(
+                $body, 
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+            );
         }
 
         $this->response['message'] = $body;
@@ -648,7 +654,13 @@ class RateLimiter implements LazyObjectInterface
         if (is_array($message) || is_string($message)) {
             $message = str_replace(
                 ['{limit}', '{remaining}', '{reset}', '{retry}', '{ttl}'],
-                [$this->getLimit(), $this->remaining, $headers['X-RateLimit-Reset'], $headers['Retry-After'], $this->ttl],
+                [
+                    $this->getLimit(), 
+                    $this->remaining, 
+                    $headers['X-RateLimit-Reset'], 
+                    $headers['Retry-After'], 
+                    $this->ttl
+                ],
                 $message
             );
         }
@@ -657,11 +669,11 @@ class RateLimiter implements LazyObjectInterface
             'custom' => response(429, $headers)->render($message),
             'html', 'xml', 'text' => response(429, $headers)->{$type}($message),
             default => response(429, $headers)->json([
-                'error' => $message,
-                'limit' => $this->getLimit(),
-                'retry_after' => $headers['Retry-After'],
-                'remaining' => $this->remaining,
-                'reset' => $headers['X-RateLimit-Reset']
+                'error'         => $message,
+                'limit'         => $this->getLimit(),
+                'retry_after'   => $headers['Retry-After'],
+                'remaining'     => $this->remaining,
+                'reset'         => $headers['X-RateLimit-Reset']
             ]),
         };
     }
@@ -715,11 +727,16 @@ class RateLimiter implements LazyObjectInterface
         $key = $this->key($key);
 
         $result = match (true) {
-            $this->cache instanceof CacheInterface => $this->cache->has($key),
-            $this->cache instanceof Redis, $this->cache instanceof PredisClient => $this->cache->exists($key),
-            $this->cache instanceof Memcached => $this->cache->get($key),
+            $this->cache instanceof CacheInterface 
+                => $this->cache->has($key),
+            $this->cache instanceof Redis, 
+            $this->cache instanceof PredisClient 
+                => $this->cache->exists($key),
+            $this->cache instanceof Memcached 
+                => $this->cache->get($key),
             $this->cache instanceof CacheItemPoolInterface,
-                $this->cache instanceof Cache => $this->cache->hasItem($key),
+            $this->cache instanceof AbstractCache 
+                => $this->cache->hasItem($key),
             default => false,
         };
 
@@ -751,21 +768,28 @@ class RateLimiter implements LazyObjectInterface
     protected function set(string $key, int $requests): bool
     {
         $value = [
-            'requests' => $requests,
-            'ip' => self::$ip,
-            'extend' => $this->extended,
-            'reset' => $this->resetAt,
+            'ip'         => self::$ip,
+            'reset'      => $this->resetAt,
+            'requests'   => $requests,
+            'extend'     => $this->extended,
             'timestamps' => $this->timestamps
         ];
 
         return match (true) {
-            $this->cache instanceof CacheInterface => $this->cache->set($key, $value, $this->ttl),
-            $this->cache instanceof Memcached => $this->cache->set($key, $value, time() + $this->ttl),
-            $this->cache instanceof Cache => $this->cache->setItem($key, $value, $this->ttl),
-            $this->cache instanceof CacheItemPoolInterface =>
-                $this->cache->save($this->cache->getItem($key)->expiresAfter($this->ttl)->set($value)),
+            $this->cache instanceof CacheInterface 
+                => $this->cache->set($key, $value, $this->ttl),
+            $this->cache instanceof Memcached 
+                => $this->cache->set($key, $value, time() + $this->ttl),
+            $this->cache instanceof AbstractCache 
+                => $this->cache->setItem($key, $value, $this->ttl),
+            $this->cache instanceof CacheItemPoolInterface 
+                => $this->cache
+                    ->save($this->cache->getItem($key)
+                    ->expiresAfter($this->ttl)
+                    ->set($value)),
             $this->cache instanceof Redis,
-            $this->cache instanceof PredisClient => (bool) $this->cache->setex($key, $this->ttl, json_encode($value)),
+            $this->cache instanceof PredisClient 
+                => (bool) $this->cache->setex($key, $this->ttl, json_encode($value)),
             default => false,
         };
     }
@@ -780,12 +804,18 @@ class RateLimiter implements LazyObjectInterface
     protected function get(string $key): array
     {
         $result = match (true) {
-            $this->cache instanceof CacheItemPoolInterface => $this->cache->getItem($key)->get(),
-            $this->cache instanceof Cache => $this->cache->getItem($key),
-            default => $this->cache->get($key)
+            $this->cache instanceof CacheItemPoolInterface 
+                => $this->cache->getItem($key)->get(),
+            $this->cache instanceof AbstractCache 
+                => $this->cache->getItem($key),
+            default 
+                => $this->cache->get($key)
         };
 
-        if ($this->cache instanceof Memcached && $this->cache->getResultCode() === Memcached::RES_NOTFOUND) {
+        if (
+            $this->cache instanceof Memcached 
+            && $this->cache->getResultCode() === Memcached::RES_NOTFOUND
+        ) {
             return [];
         }
 
@@ -804,7 +834,7 @@ class RateLimiter implements LazyObjectInterface
     protected function isConnected(): bool
     {
         try {
-            if ($this->cache instanceof Cache) {
+            if ($this->cache instanceof AbstractCache) {
                 return $this->cache->isConnected();
             }
 
@@ -814,8 +844,15 @@ class RateLimiter implements LazyObjectInterface
                 return $this->cache->get('__ping') === 'PONG';
             }
 
-            if ($this->cache instanceof Redis || $this->cache instanceof PredisClient) {
-                return in_array($this->cache->ping(), ['PONG', '+PONG'], true);
+            if (
+                $this->cache instanceof Redis 
+                || $this->cache instanceof PredisClient
+            ) {
+                return in_array(
+                    $this->cache->ping(), 
+                    ['PONG', '+PONG'], 
+                    true
+                );
             }
 
             return true;
@@ -880,7 +917,7 @@ class RateLimiter implements LazyObjectInterface
                 'Invalid cache instance. Expected an instance of %s, %s, %s, %s, %s, or %s.',
                 CacheInterface::class,
                 CacheItemPoolInterface::class,
-                Cache::class,
+                AbstractCache::class,
                 Memcached::class,
                 Redis::class,
                 PredisClient::class
@@ -908,7 +945,7 @@ class RateLimiter implements LazyObjectInterface
         return (
             $this->cache instanceof CacheInterface
             || $this->cache instanceof CacheItemPoolInterface
-            || $this->cache instanceof Cache
+            || $this->cache instanceof AbstractCache
             || $this->cache instanceof Memcached
             || $this->cache instanceof Redis
             || $this->cache instanceof PredisClient

@@ -19,8 +19,8 @@ use Luminova\Luminova;
 use Luminova\Config\Env;
 use \App\Config\Database;
 use Luminova\Logger\Logger;
-use Luminova\Config\DatabaseConfig;
 use Luminova\Database\Helpers\Util;
+use Luminova\Base\Database\AbstractConfig;
 use Luminova\Database\Driver\{PdoDriver, MysqliDriver};
 use Luminova\Exceptions\{ErrorCode, DatabaseException, InvalidArgumentException};
 use Luminova\Interface\{LazyObjectInterface, DatabaseDriverInterface, DriverConnectionInterface};
@@ -246,14 +246,14 @@ class Connection implements LazyObjectInterface, Countable
      *
      * If no configuration is provided, the default database configuration is used.
      *
-     * @param DatabaseConfig $config Database connection configuration.
+     * @param AbstractConfig $config Database connection configuration.
      *
      * @return DatabaseDriverInterface|null Returns a new connected database driver object, 
      *                                      or `null` if the connection fails.
      *
      * @throws DatabaseException If connection error occurs.
      */
-    public static function with(DatabaseConfig $config): ?DatabaseDriverInterface
+    public static function with(AbstractConfig $config): ?DatabaseDriverInterface
     {
         return self::newInstance($config);
     }
@@ -646,7 +646,7 @@ class Connection implements LazyObjectInterface, Countable
      *
      * If no configuration is provided, the default database configuration is used.
      *
-     * @param DatabaseConfig|null $config Database connection configuration (default: null).
+     * @param AbstractConfig|null $config Database connection configuration (default: null).
      *
      * @return DatabaseDriverInterface|null Returns the connected database driver, 
      *                                      or `null` if the connection fails.
@@ -654,15 +654,15 @@ class Connection implements LazyObjectInterface, Countable
      * @throws DatabaseException If no configuration is available, the driver is unsupported,
      *                           or a connection error occurs.
      */
-    private static function newInstance(?DatabaseConfig $config): ?DatabaseDriverInterface
+    private static function newInstance(?AbstractConfig $config = null): ?DatabaseDriverInterface
     {
         $config ??= self::getDefaultConfig();
 
-        if (!$config instanceof DatabaseConfig) {
+        if (!$config instanceof AbstractConfig) {
             return null;
         }
 
-        // if (!$config instanceof DatabaseConfig) {
+        // if (!$config instanceof AbstractConfig) {
         //     throw new DatabaseException(
         //         sprintf(
         //             'Invalid database configuration found. Define it in %s or App\\Config\\Database.',
@@ -698,9 +698,9 @@ class Connection implements LazyObjectInterface, Countable
     /**
      * Gets the database configuration based on environment and settings.
      *
-     * @return DatabaseConfig|null Return the database configuration object or null.
+     * @return AbstractConfig|null Return the database configuration object or null.
      */
-    private static function getDefaultConfig(): ?DatabaseConfig
+    private static function getDefaultConfig(): ?AbstractConfig
     {
         $config = Util::getEnvDefaultConfig();
 

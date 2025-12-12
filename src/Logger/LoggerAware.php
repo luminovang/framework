@@ -34,7 +34,10 @@ class LoggerAware extends AbstractLogger implements LoggerAwareInterface
      * 
      * @param LoggerInterface|null $logger The logger class instance.
      */
-    public function __construct(protected ?LoggerInterface $logger = null){}
+    public function __construct(?LoggerInterface $logger = null)
+    {
+        $this->logger = $logger;
+    }
 
     /**
      * Support for other logger class methods.
@@ -42,7 +45,7 @@ class LoggerAware extends AbstractLogger implements LoggerAwareInterface
      * @param string $method The method name.
      * @param array $arguments Argument to be passed to the method.
      * 
-     * @return void 
+     * @return mixed 
      * @throws RuntimeException If an error is encountered.
      */
     public function __call(string $method, array $arguments = []): mixed

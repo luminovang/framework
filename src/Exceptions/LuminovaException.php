@@ -136,7 +136,7 @@ abstract class LuminovaException extends Exception implements ExceptionInterface
      */
     public function getDescription(): string
     {
-        return $this->description ??= Error::sanitizeExceptionMessage(
+        return $this->description ??= Error::sanitize(
             $this->message
         );
     }
@@ -175,6 +175,14 @@ abstract class LuminovaException extends Exception implements ExceptionInterface
     /**
      * {@inheritdoc}
      */
+    public function toArray(bool $sanitize = false): array
+    {
+        return Error::toArray($this, $sanitize);
+    }
+
+    /**
+     * {@inheritdoc}
+     */
     public function handle(): void
     {
         self::handleThrowable($this);
@@ -197,7 +205,7 @@ abstract class LuminovaException extends Exception implements ExceptionInterface
         ?Throwable $previous = null
     ): void
     {
-        $e = new static($message, $code, $previous);
+        $e = new static($message, $code, previous: $previous);
 
         [$file, $line] = ($previous instanceof Throwable) 
             ? [$previous->getFile(), $previous->getLine()]
@@ -219,7 +227,7 @@ abstract class LuminovaException extends Exception implements ExceptionInterface
         ?Throwable $previous = null
     ): void
     {
-        $e = new static($message, $code, $previous);
+        $e = new static($message, $code, previous: $previous);
 
         [$file, $line] = ($previous instanceof Throwable) 
             ? [$previous->getFile(), $previous->getLine()]
@@ -251,7 +259,7 @@ abstract class LuminovaException extends Exception implements ExceptionInterface
         $new = new $class(
             $e->getMessage(), 
             $e->getCode(), 
-            $e->getPrevious() ?? $e
+            previous: $e->getPrevious() ?? $e
         );
 
         if($new instanceof self){
@@ -316,16 +324,16 @@ abstract class LuminovaException extends Exception implements ExceptionInterface
                 throw $e;
             }
 
-            if ($isProduction && !ErrorCode::isFatal($e->getCode())) {
-                return;
-            }
-
             if($e instanceof HttpException){
                 Luminova::terminate(
                     $e->getCode(),
                     $e->getMessage(),
                     hookOnTerminated: false
                 );
+            }
+
+            if ($isProduction && !ErrorCode::isFatal($e->getCode())) {
+                return;
             }
 
             if (Env::get('debug.display.errors', false)) {
@@ -356,19 +364,20 @@ abstract class LuminovaException extends Exception implements ExceptionInterface
      */
     private static function displayException(Throwable $e): void
     {
+        if (Runtime::isCommand()) {
+            fwrite(STDERR, $e->getMessage());
+            return;
+        }
+
         if (!Runtime::isProduction()) {
             echo $e;
             return;
         }
 
-        $message = ($e instanceof self && str_contains($e->getMessage(), 'Stack trace'))
-            ? $e->getDescription()
-            : $e->getMessage();
-
         printf(
             "<b>%s</b>: %s in %s on line %d<br>\n",
             ucfirst(strtolower(ErrorCode::getName($e->getCode()))),
-            $message,
+            Error::sanitize($e->getMessage()),
             Luminova::toDisplayPath($e->getFile()),
             $e->getLine()
         );
@@ -420,18 +429,16 @@ abstract class LuminovaException extends Exception implements ExceptionInterface
             $message = $e->getDescription();
         }
 
-        if (ErrorCode::isFatal($code)) {
-            $level ??= 'critical';
+        $level ??= ErrorCode::getLevel($code);
 
+        if (ErrorCode::isFatal($code)) {
             Logger::tracer($trace);
         }
-
-        $level ??= ErrorCode::getLevel($code);
 
         try{
             Logger::dispatch($level, $message, $trace);
         }catch(Throwable $e){
-            Error::tryLog($level, $e->getMessage());
+            Error::tryLog($level, $e->getMessage(), $trace);
         }
     }
 }

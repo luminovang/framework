@@ -9,7 +9,6 @@ declare(strict_types=1);
  * @license See LICENSE file
  * @link https://luminova.ng
  */
-
 use Luminova\Runtime;
 use Luminova\Exceptions\ErrorCode;
 use Luminova\Foundation\Error\Error;
@@ -18,19 +17,21 @@ use function Luminova\Funcs\display_path;
 
 /**
  * @var LuminovaException|Throwable|null $error
+ * @var int $status
+ * @var string $title
+ * @var string|null $description
  */
-$name = null;
-$message = $error->getMessage();
+$message = Runtime::isProduction() 
+    ? Error::sanitize($error->getMessage())
+    : $error->getMessage();
 
 $lines = explode(PHP_EOL, $message);
-$messages = explode(' called in ', $error->getMessage());
+$messages = explode(' called in ', $message);
 
-if($error instanceof LuminovaException){
-    $name = $error->getName();
-    $message = $error->getDescription();
-}
+$name = ($error instanceof LuminovaException) 
+    ? $error->getName()
+    : ErrorCode::getName($error->getCode());
 
-$name ??= ErrorCode::getName($error->getCode());
 $searchable = urlencode($message . ' PHP Luminova Framework');
 ?>
 <!doctype html>
@@ -40,7 +41,9 @@ $searchable = urlencode($message . ' PHP Luminova Framework');
     <meta name="robots" content="noindex">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="shortcut icon" type="image/png" href="./favicon.png">
-    <title>Error Occurred - <?= htmlspecialchars($name, ENT_QUOTES); ?></title>
+    <title>
+        <?= $title ?? 'Error Occurred';?> - <?= htmlspecialchars($name, ENT_QUOTES); ?>
+    </title>
     <style><?= preg_replace('#[\r\n\t ]+#', ' ', file_get_contents(__DIR__  . '/css/debug.css')) ?></style>
     <script>function toggle(id){ event.preventDefault(); var element=document.getElementById(id); if (element.style.display==="none"){ element.style.display="block";} else{ element.style.display="none";}} </script>
 </head>
@@ -60,7 +63,10 @@ $searchable = urlencode($message . ' PHP Luminova Framework');
                 <a class="button" href="https://github.com/luminovang/luminova/issues/new?labels=bug&title=<?= $searchable;?>" rel="noreferrer" target="_blank">Open Issue &#128030;</a>
                 <div id="stack-tracer" style="display:none;">
                     <?php 
-                        if (Runtime::getConstantValue('SHOW_DEBUG_BACKTRACE') === true) : 
+                        if (
+                            Runtime::getConstantValue('PRODUCTION') === false
+                            && Runtime::getConstantValue('SHOW_DEBUG_BACKTRACE') === true
+                        ) : 
                             include_once __DIR__ . '/func/tracer.php';
                             __show_html_debug_tracer(
                                 ($error instanceof LuminovaException) 

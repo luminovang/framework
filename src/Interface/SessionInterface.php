@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 namespace Luminova\Interface;
 
-use Luminova\Base\SessionHandler;
+use Luminova\Base\AbstractSessionHandler;
 use \App\Config\Session as SessionConfig;
 use Luminova\Interface\SessionManagerInterface;
 use Luminova\Exceptions\{LogicException, RuntimeException, InvalidArgumentException};
@@ -255,7 +255,7 @@ interface SessionInterface
      * - {@see Luminova\Sessions\Handlers\SessionFileHandler}: Saves session data in files.
      * - {@see Luminova\Sessions\Handlers\SessionArrayHandler}: Stores session data temporarily in an array.
      *
-     * @param SessionHandler $handler The session save handler instance.
+     * @param AbstractSessionHandler $handler The session save handler instance.
      *
      * @return self Returns the instance of session class.
      *
@@ -263,7 +263,7 @@ interface SessionInterface
      * @see https://luminova.ng/docs/edit/0.0.0/sessions/filesystem-handler
      * @see https://luminova.ng/docs/edit/0.0.0/base/session-handler
      */
-    public function setHandler(SessionHandler $handler): self;
+    public function setHandler(AbstractSessionHandler $handler): self;
 
     /**
      * Sets the session manager that controls the underlying storage engine for session data.
@@ -449,8 +449,9 @@ interface SessionInterface
      * namespace App;
      * 
      * use Luminova\Sessions\Session;
+     * use Luminova\Foundation\Core\AbstractApplication;
      * 
-     * class Application extends Luminova\Foundation\Core\Application
+     * class Application extends AbstractApplication
      * {
      *      protected ?Session $session = null;
      *      protected function onCreate(): void 

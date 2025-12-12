@@ -88,7 +88,7 @@ final class Command
      * use Luminova\Attributes\Command;
      *
      * #[Group('foo')]
-     * class FooCommand extends \Luminova\Base\Command
+     * class FooCommand extends \Luminova\Base\Cli\AbstractController
      * {
      *     #[Command(middleware: Command::GLOBAL_MIDDLEWARE)]
      *     public function middleware(): int

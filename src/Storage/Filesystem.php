@@ -390,8 +390,8 @@ class Filesystem implements Stringable
             return $buffer;
         } catch (Throwable $e) {
             FileException::handleReadFile(
-                $e->getMessage(), 
-                $e->getCode(), 
+                $filename,
+                $e->getMessage(),  
                 $e->getPrevious()
             );
             return false;
@@ -1269,11 +1269,11 @@ class Filesystem implements Stringable
 
         $directory .= $hasPrefix 
             ? trim(substr(preg_replace('/[^a-zA-Z0-9_-]+/', '_', $prefix), 0, 50), '_-')
-            : bin2hex(random_bytes(6));
+            : bin2hex(random_bytes($isSystem ? 16 : 6));
 
         $directory .= '/';
 
-        $dir = self::toSeparator($directory);
+        $dir = self::toSeparator($directory); 
 
         if (self::mkdir($dir, $isSystem ? 0700 : 0755, true)) {
             return $dir;

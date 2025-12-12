@@ -14,8 +14,8 @@ namespace Luminova\Security\Authenticator;
 use \Throwable;
 use \DateTimeZone;
 use Luminova\Time\Time;
-use Luminova\Base\Cache;
 use Luminova\Utility\Encoder;
+use Luminova\Base\AbstractCache;
 use \Psr\SimpleCache\CacheInterface;
 use \Psr\Cache\CacheItemPoolInterface;
 use Luminova\Exceptions\EncryptionException;
@@ -37,7 +37,7 @@ class Google implements AuthenticatorInterface
      * @param string $accountName The account name (e.g., user email or username).
      * @param string $issuer The issuer's name (e.g., your app or website name).
      * @param DateTimeZone|string|null $timezone The timezone for time-based calculations (optional).
-     * @param CacheItemPoolInterface|CacheInterface|Cache|null $cache The instance of PSR cache 
+     * @param CacheItemPoolInterface|CacheInterface|AbstractCache|null $cache The instance of PSR cache 
      *              or Luminova base-cache for preventing code reuse (optional).
      * 
      * @throws EncryptionException If the issuer or account name contains invalid characters (colon `:`).
@@ -46,7 +46,7 @@ class Google implements AuthenticatorInterface
         private string $accountName,
         private string $issuer,
         private DateTimeZone|string|null $timezone = null,
-        private CacheItemPoolInterface|CacheInterface|Cache|null $cache = null
+        private CacheItemPoolInterface|CacheInterface|AbstractCache|null $cache = null
     ) 
     {
         if (str_contains($this->issuer . $this->accountName, ':')) {
@@ -117,7 +117,9 @@ class Google implements AuthenticatorInterface
     /**
      * {@inheritdoc}
      */
-    public function setCache(CacheItemPoolInterface|CacheInterface|Cache $cache): self
+    public function setCache(
+        CacheItemPoolInterface|CacheInterface|AbstractCache $cache
+    ): self
     {
         $this->cache = $cache;
         return $this;
@@ -150,16 +152,22 @@ class Google implements AuthenticatorInterface
     public function verify(string $code, int $discrepancy = 1, int $timeStep = 30): bool 
     {
         $this->assertSecret(__METHOD__);
-        $key = ($this->cache === null) ? '' : md5("google_totp_{$this->accountName}_{$code}");
 
-        if ($this->has($key)) {
+        $key = ($this->cache === null) 
+            ? '' 
+            : md5("google_totp_{$this->accountName}_{$code}");
+
+        if ($this->cache !== null && $this->has($key)) {
             return false;
         }
 
         $currentTime = Time::now($this->timezone)->getTimestamp();
 
         for ($i = -$discrepancy; $i <= $discrepancy; $i++) {
-            $calculatedCode = $this->generateCode($this->secret, floor($currentTime / $timeStep) + $i);
+            $calculatedCode = $this->generateCode(
+                $this->secret, 
+                (int) (floor($currentTime / $timeStep) + $i)
+            );
 
             if ($this->isValid($calculatedCode, $code)) {
                 $this->set($key, true, $timeStep);
@@ -203,7 +211,7 @@ class Google implements AuthenticatorInterface
      */
     protected function has(string $key): bool 
     {
-        if(!$this->cache || !$key){
+        if(!$this->cache || $key === ''){
             return false;
         }
 

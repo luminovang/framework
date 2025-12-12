@@ -22,13 +22,6 @@ use Luminova\Exceptions\{ErrorCode, FileException};
 class Archive 
 {
     /**
-     * Instance of PHP ZipArchive.
-     * 
-     * @var ZipArchive|null $zip 
-     */
-    private static ?ZipArchive $zip = null;
-
-    /**
      * Creates a zip archive from a file or directory.
      *
      * If the $source is a file, it adds it as a single item to the archive.
@@ -39,9 +32,9 @@ class Archive
      * @param array<int,string> $ignores Optional array list for files and directories to ignore while creating archives
      *                          (e.g, ['path/foo', '/bar/', 'foo.xml', '.bar']).
      * @param int  &$added A reference variable to count added files.
-     * @param int &$skipped A reference variable to count skipped files.
+     * @param int &$skipped A reference variable to count ignored items and files that could not be added.
      *
-     * @return bool Return true if one or more files are added to the archive; otherwise, false.
+     * @return bool Returns true if one or more files are added and the archive closes successfully.
      * @throws FileException If an error occurs during the zip process.
      */
     public static function zip(
@@ -58,27 +51,32 @@ class Archive
 
         try {
             self::ensureDirectory(dirname($destination));
-            self::createZipObject();
+            $zip = new ZipArchive();
 
-            if (self::$zip->open($destination, ZipArchive::CREATE|ZipArchive::OVERWRITE) !== true) {
+            if ($zip->open($destination, ZipArchive::CREATE|ZipArchive::OVERWRITE) !== true) {
                 return false;
             }
 
             [$added, $skipped] = is_file($source) 
                 ? self::addItem(
+                    $zip,
                     $source, 
                     '', 
                     $ignores
                 )
                 : self::addItems(
+                    $zip,
                     $source, 
                     '', 
                     $ignores
                 );
             
-            self::close(); 
-            
-            return $added > 0; 
+            if (!$zip->close()) {
+                $added = 0;
+                return false;
+            }
+
+            return $added > 0;
         } catch (Exception $e) {
             throw new FileException(
                 $e->getMessage(), 
@@ -86,9 +84,6 @@ class Archive
                 $e->getPrevious()
             );
         }
-
-        self::close(); 
-        return false;
     }
 
     /**
@@ -105,59 +100,53 @@ class Archive
             return false; 
         }
 
-        $destination = preg_replace('/(\.tar\.gz|\.tar)$/', '', $destination) . '.tar';
-        $gzFile = $destination . '.gz';
-        
+        $destination = preg_replace('/(\.tar\.gz|\.tar)$/', '', $destination) . '.tar.gz';
         self::ensureDirectory(dirname($destination));
 
-        self::create($destination, $source);
-        return self::compress($destination, $gzFile);
-    }
+        $temporaryDirectory = Filesystem::createTempDir('archive');
 
-
-    /**
-     * Creates a .tar file from the specified origin (file or directory).
-     *
-     * @param string $tarFile The path where the .tar file will be saved.
-     * @param string $source The file or directory to be archived.
-     * 
-     * @return void
-     */
-    private static function create(string $tarFile, string $source, string $pattern = ''): void
-    {
-        try{
-            $phar = new PharData($tarFile);
-
-            if (is_file($source)) {
-                $phar->addFile($source, basename($source)); 
-            } else {
-                $phar->buildFromDirectory($source, $pattern);
-            }
-            $phar->compress(Phar::GZ);
-        }catch(Exception $e){
-            throw new FileException(
-                $e->getMessage(), 
-                ($e->getCode() === 0) ? ErrorCode::FILESYSTEM_ERROR : $e->getCode(), 
-                $e
-            );
-        }
-    }
-
-    /**
-     * Compresses a .tar file into a .tar.gz file.
-     *
-     * @param string $tarFile The path of the .tar file to compress.
-     * @param string $gzFile The path where the compressed .tar.gz file will be saved.
-     * 
-     * @return bool Returns true on success or false on failure.
-     */
-    private static function compress(string $tarFile, string $gzFile): bool
-    {
-        if (!is_file($tarFile)) {
+        if ($temporaryDirectory === null) {
             return false;
         }
 
-        return rename($tarFile, $gzFile);
+        $tarFile = $temporaryDirectory . '/archive.tar';
+        $gzFile = $tarFile . '.gz';
+
+        try {
+            $phar = new PharData($tarFile);
+
+            if (is_file($source)) {
+                $phar->addFile($source, basename($source));
+            } else {
+                $phar->buildFromDirectory($source);
+            }
+
+            $compressed = $phar->compress(Phar::GZ);
+            if ($compressed === null || !is_file($gzFile)) {
+                return false;
+            }
+
+            unset($compressed, $phar);
+            return rename($gzFile, $destination);
+        } catch (Exception $e) {
+            throw new FileException(
+                $e->getMessage(),
+                ($e->getCode() === 0) ? ErrorCode::FILESYSTEM_ERROR : $e->getCode(),
+                $e
+            );
+        } finally {
+            unset($compressed, $phar);
+            
+            if (is_file($gzFile)) {
+                unlink($gzFile);
+            }
+
+            if (is_file($tarFile)) {
+                unlink($tarFile);
+            }
+
+            rmdir($temporaryDirectory);
+        }
     }
 
     /**
@@ -174,20 +163,9 @@ class Archive
     }
 
     /**
-     * Initialize the ZipArchive object.
-     *
-     * @return void
-     */
-    private static function createZipObject(): void 
-    {
-        if (!(self::$zip instanceof ZipArchive)) {
-            self::$zip = new ZipArchive();
-        }
-    }
-
-    /**
      * Add a single file to the zip archive.
      *
+     * @param ZipArchive $zip The open archive.
      * @param string $filepath The filepath to zip.
      * @param string $zipFolder The folder path inside the zip.
      * @param array $ignores Paths to ignore.
@@ -195,6 +173,7 @@ class Archive
      * @return array{0:int,1:int} Returns the count of added and skipped items.
      */
     private static function addItem(
+        ZipArchive $zip,
         string $filepath, 
         string $zipFolder,
         array $ignores
@@ -204,17 +183,19 @@ class Archive
             ? $zipFolder 
             : $zipFolder . '/' . basename($filepath);
 
-        if (!self::ignore($ignores, $relativePath)) {
-            self::$zip->addFile($filepath, $relativePath);
-            return [1, 0];
+        if (self::ignore($ignores, $relativePath)) {
+            return [0, 1];
         }
 
-        return [0, 1];
+        return $zip->addFile($filepath, ltrim($relativePath, '/')) 
+            ? [1, 0] 
+            : [0, 1];
     }
 
     /**
      * Recursively add files and directories to the zip archive.
      *
+     * @param ZipArchive $zip The open archive.
      * @param string $folder The folder to zip.
      * @param string $zipFolder The folder path inside the zip.
      * @param array $ignores Paths to ignore.
@@ -222,6 +203,7 @@ class Archive
      * @return array{0:int,1:int} Returns the count of added and skipped items.
      */
     private static function addItems(
+        ZipArchive $zip,
         string $folder,
         string $zipFolder,
         array $ignores
@@ -252,9 +234,10 @@ class Archive
             }
 
             if ($item->isDir()) {
-                self::$zip->addEmptyDir($relativePath);
+                $zip->addEmptyDir(ltrim($relativePath, '/'));
 
                 [$a, $s] = self::addItems(
+                    $zip,
                     $sourcePath,
                     $relativePath,
                     $ignores
@@ -266,6 +249,7 @@ class Archive
             }
 
             [$a, $s] = self::addItem(
+                $zip,
                 $sourcePath,
                 $relativePath,
                 $ignores
@@ -293,10 +277,11 @@ class Archive
         }
 
         $fileName = basename($file);
+        
         foreach ($ignores as $ignore) {
             if (
-                fnmatch($ignore, self::normalize($file)) || 
-                fnmatch(strtolower($ignore), strtolower(self::normalize($fileName)))
+                fnmatch($ignore, self::normalize($file)) 
+                || fnmatch(strtolower($ignore), strtolower(self::normalize($fileName)))
             ) {
                 return true;
             }
@@ -314,16 +299,5 @@ class Archive
     private static function normalize(string $path): string
     {
         return ltrim($path, '.');
-    }
-
-    /**
-     * Close the active archive (opened or newly created)
-     * 
-     * @return void
-     */
-    private static function close(): void 
-    {
-        self::$zip->close();
-        self::$zip = null; 
     }
 }

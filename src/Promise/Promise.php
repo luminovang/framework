@@ -632,7 +632,7 @@ final class Promise implements PromiseInterface
                     function ($value) use (&$results, &$remaining, $resolve, $index) {
                         $results[$index] = [
                             'status' => self::FULFILLED,
-                            'value' => $value,
+                            'value'  => $value,
                         ];
                         $remaining--;
 

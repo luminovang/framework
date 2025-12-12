@@ -14,8 +14,8 @@ namespace Luminova\AI\Agents;
 use \CurlFile;
 use \App\Config\AI;
 use Luminova\Luminova;
-use Luminova\Base\AIAgent;
 use Luminova\Storage\Filesystem;
+use Luminova\Base\AbstractAiAgent;
 use Luminova\Exceptions\{AIAgentException, RuntimeException};
 use function Luminova\Funcs\make_dir;
 
@@ -27,7 +27,7 @@ use function Luminova\Funcs\make_dir;
  *
  * @link https://luminova.ng/docs/0.0.80/ai-agent/openai
  */
-class OpenAI extends AIAgent
+class OpenAI extends AbstractAiAgent
 {
     /**
      * {@inheritDoc}
@@ -94,7 +94,7 @@ class OpenAI extends AIAgent
             $headers['OpenAI-Project'] = $project;
         }
 
-        $baseUrl ??= 'https://api.openai.com/v1/';
+        $baseUrl ??= 'https://api.openai.com/' . (self::getConfig()->version ?: 'v1') . '/';
 
         parent::__construct(
             $baseUrl, 

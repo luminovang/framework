@@ -23,7 +23,7 @@ use Luminova\Components\Async;
 use Luminova\Http\Client\Novio;
 use Luminova\Utility\Converter;
 use Luminova\Storage\Filesystem;
-use Luminova\Config\Configuration;
+use Luminova\Base\AbstractConfig;
 use \App\Config\Sitemap as SitemapConfig;
 use Luminova\Command\Utils\{Text, Color};
 use Luminova\Exceptions\RuntimeException;
@@ -159,9 +159,9 @@ final class Sitemap
      * - treeTemplate The link tree template format (e.g, `'{url} {title} : {description}'`)
      *
      * @param string|null $url Starting URL to scan.
-     *     If null, the value from `env(dev.app.start.url)` will be used.
+     *     If null, the value from `env(app.start.url)` will be used.
      * @param string $basename Output filename (e.g. `sitemap.xml` or `broken.json`).
-     * @param \App\Config\Sitemap<\Luminova\Config\Configuration>|null $config
+     * @param \App\Config\Sitemap<AbstractConfig>|null $config
      *     Optional configuration to control crawling behavior (speed, limit, etc.).
      * @param array{
      *      mode: int,
@@ -196,7 +196,7 @@ final class Sitemap
     public static function generate(
         ?string $url = null,
         string $basename = 'sitemap.xml',
-        ?Configuration $config = null,
+        ?AbstractConfig $config = null,
         array $options = []
     ): bool  
     {
@@ -230,7 +230,7 @@ final class Sitemap
 
         if ($url === '' || $url === '/') {
             throw new RuntimeException(
-                sprintf('Invalid start URL "%s". Set a valid one in .env (dev.app.start.url).', $url)
+                sprintf('Invalid start URL "%s". Set a valid one in .env (app.start.url).', $url)
             );
         }
 
@@ -726,7 +726,7 @@ final class Sitemap
     {
         return str_starts_with(
             $href, 
-            self::startUrl() . trim(self::$config->scanUrlPrefix, '/')
+            self::startUrl() . trim(self::$config->scanUrlPrefix ?? '', '/')
         );
     }
 
@@ -796,15 +796,25 @@ final class Sitemap
     private static function getLastModified(string $url): string
     {
         $url = parse_url($url, PHP_URL_PATH) ?: str_replace(self::$https, '', $url);
+        $pattern = self::$config->routeSegmentPatterns 
+            ?? self::$config->viewUrlPatterns;
 
-        foreach (self::$config->viewUrlPatterns as $template => $pattern) {
+        foreach ($pattern as $template => $pattern) {
+            if(!is_string($template) || !is_string($pattern)){
+                continue;
+            }
+
             if (preg_match('#^' . Router::toPatterns($pattern) . '$#', rtrim($url))) {
-                $modified = view($template)->info('modified');
+                try{
+                    $modified = view($template)->info('modified');
 
-                return date(
-                    'Y-m-d\TH:i:sP', 
-                    strtotime($modified ?: 'now')
-                );
+                    return date(
+                        'Y-m-d\TH:i:sP', 
+                        strtotime($modified ?: 'now')
+                    );
+                } catch(Throwable){
+                    continue;
+                }
             }
         }
 
@@ -818,7 +828,7 @@ final class Sitemap
      */
     private static function startUrl(): string 
     {
-        return self::toUrl(Env::get('dev.app.start.url', ''));
+        return self::toUrl(Env::get('app.start.url', ''));
     }
 
     /**

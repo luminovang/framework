@@ -17,14 +17,14 @@ use \JsonException;
 use Luminova\Luminova;
 use Luminova\Time\Time;
 use Luminova\Storage\Filesystem;
+use Luminova\Base\AbstractCookie;
 use Luminova\Exceptions\FileException;
 use \App\Config\Cookie as CookieConfig;
-use Luminova\Base\Cookie as BaseCookie;
 use Luminova\Exceptions\CookieException;
-use Luminova\Interface\{Arrayable, CookieJarInterface};
+use Luminova\Interface\{ArrayableInterface, CookieJarInterface};
 use function Luminova\Funcs\make_dir;
 
-class FileJar extends BaseCookie implements CookieJarInterface, Stringable, Countable, Arrayable
+class FileJar extends AbstractCookie implements CookieJarInterface, Stringable, Countable, ArrayableInterface
 {
     /**
      * Cookies. 
@@ -145,6 +145,7 @@ class FileJar extends BaseCookie implements CookieJarInterface, Stringable, Coun
     public function toString(bool $metadata = false): string
     {
         $options = $this->__toArray();
+
         return $metadata 
             ? self::parseToString(
                 $options['value'] ?? '', 
@@ -153,7 +154,7 @@ class FileJar extends BaseCookie implements CookieJarInterface, Stringable, Coun
             )
             : sprintf('%s=%s', 
                 $this->getPrefixedName(), 
-                $this->toValue($cookie['value'] ?? 'deleted')
+                $this->toValue($options['value'] ?? 'deleted')
             );
     }
 
@@ -237,7 +238,7 @@ class FileJar extends BaseCookie implements CookieJarInterface, Stringable, Coun
             'options'   => array_change_key_case($options, CASE_LOWER),
         ];
         $this->cookies[$name]['options']['flag'] = (
-            $this->cookies[$name]['options']['domain'][0] === '.'
+            ($this->cookies[$name]['options']['domain'][0] ?? null) === '.'
         );
 
         $this->save();
@@ -453,6 +454,7 @@ class FileJar extends BaseCookie implements CookieJarInterface, Stringable, Coun
     public function getExpiry(bool $returnString = false): int|string
     {
         $expiry = strtotime($this->getOption('expires') ?? '0');
+        
         return $returnString
             ? gmdate(self::EXPIRES_FORMAT, $expiry) 
             : $expiry;
@@ -512,7 +514,7 @@ class FileJar extends BaseCookie implements CookieJarInterface, Stringable, Coun
             [$name, $value, $options] = self::parseFromString(trim($cookie), $raw, $default);
 
             $options = array_change_key_case($options ?: [], CASE_LOWER);
-            $options['flag'] = ($options['domain'][0] === '.');
+            $options['flag'] = ($options['domain'][0] ?? null) === '.';
 
             $cookies[$name] = [
                 'value'   => $value,
@@ -536,7 +538,7 @@ class FileJar extends BaseCookie implements CookieJarInterface, Stringable, Coun
 
         if($default !== []){
             $default = array_change_key_case($default, CASE_LOWER);
-            $default['flag'] = ($default['domain'][0] === '.');
+            $default['flag'] = ($default['domain'][0] ?? null) === '.';
         }
 
         $default['raw'] = $raw;
@@ -914,6 +916,8 @@ class FileJar extends BaseCookie implements CookieJarInterface, Stringable, Coun
                     $httpOnly = ($prefix === '#HttpOnly');
                 }
             }
+
+            $expires = is_numeric($expires) ? (int) $expires : null;
 
             $cookies[$name] = [
                 'value' => $value,

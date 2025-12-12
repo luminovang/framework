@@ -13,7 +13,7 @@ namespace Luminova\Interface;
 
 use \mysqli_stmt;
 use \PDOStatement;
-use Luminova\Config\DatabaseConfig;
+use Luminova\Base\Database\AbstractConfig;
 use Luminova\Exceptions\DatabaseException;
 use Luminova\Interface\DriverConnectionInterface;
 
@@ -22,11 +22,11 @@ interface DatabaseDriverInterface
     /**
      * Initialize database driver constructor for configurations.
      *
-     * @param DatabaseConfig $config The core database connection configuration.
+     * @param AbstractConfig $config The core database connection configuration.
      * @see https://luminova.ng/docs/0.0.0/configs/database
      * @see https://luminova.ng/docs/0.0.0/database/drivers
      */
-    public function __construct(DatabaseConfig $config);
+    public function __construct(AbstractConfig $config);
 
     /**
      * Returns the singleton instance of the Database wrapper.
@@ -35,14 +35,14 @@ interface DatabaseDriverInterface
      * the application's lifecycle. If the instance does not exist yet,
      * it will be created using the provided configuration.
      *
-     * @param DatabaseConfig $config The configuration object used to initialize
+     * @param AbstractConfig $config The configuration object used to initialize
      *                         the database instance on first creation.
      *
      * @return DatabaseDriverInterface Returns the singleton instance of the database wrapper.
      * @see https://luminova.ng/docs/0.0.0/configs/database
      * @see https://luminova.ng/docs/0.0.0/database/drivers
      */
-    public static function getInstance(DatabaseConfig $config) : DatabaseDriverInterface;
+    public static function getInstance(AbstractConfig $config): DatabaseDriverInterface;
 
     /**
      * Get number of active open connections.

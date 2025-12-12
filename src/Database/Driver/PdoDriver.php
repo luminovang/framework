@@ -19,22 +19,22 @@ use \PDOStatement;
 use Luminova\Runtime;
 use Luminova\Luminova;
 use Luminova\Database\Helpers\Util;
-use Luminova\Config\DatabaseConfig;
+use Luminova\Base\Database\AbstractConfig;
 use Luminova\Interface\DatabaseDriverInterface;
 use Luminova\Exceptions\{ErrorCode, DatabaseException};
-use Luminova\Database\Driver\Helpers\AbstractBaseDriver;
+use Luminova\Database\Driver\Helpers\AbstractDatabaseDriver;
 
 /**
  * @implements DatabaseDriverInterface<PDO>
  */
-final class PdoDriver extends AbstractBaseDriver implements DatabaseDriverInterface 
+final class PdoDriver extends AbstractDatabaseDriver implements DatabaseDriverInterface 
 {
     /**
      * PDO Database connection instance.
      * 
      * @var PDO $connection 
      */
-    private ?PDO $connection = null; 
+    protected ?PDO $connection = null; 
 
     /**
      * PDO statement object.
@@ -80,7 +80,7 @@ final class PdoDriver extends AbstractBaseDriver implements DatabaseDriverInterf
     /**
      * {@inheritdoc}
      */
-    public function __construct(DatabaseConfig $config) 
+    public function __construct(AbstractConfig $config) 
     {
         $this->config = $config;
         $this->driver = strtolower($this->config->getValue('pdo_driver'));

@@ -19,8 +19,8 @@ use \mysqli_result;
 use Luminova\Runtime;
 use Luminova\Luminova;
 use \ReflectionFunction;
-use Luminova\Base\Cache;
 use Luminova\Config\Env;
+use Luminova\Base\AbstractCache;
 use Luminova\Exceptions\ErrorCode;
 use Luminova\Database\Helpers\Util;
 use Luminova\Database\Query\Column;
@@ -227,9 +227,9 @@ trait BuilderTrait
     /**
      * Cache class instance.
      * 
-     * @var Cache|null $cache 
+     * @var AbstractCache|null $cache 
      */
-    private ?Cache $cache = null;
+    private ?AbstractCache $cache = null;
 
     /**
      * Shared configuration instance.
@@ -2408,7 +2408,7 @@ trait BuilderTrait
             && !$this->isCollectMetadata
             && $this->debugMode === self::DEBUG_NONE
             && $this->returns !== self::RETURN_STATEMENT
-            && ($this->cache instanceof Cache)
+            && ($this->cache instanceof AbstractCache)
         );
     }
 
@@ -5775,7 +5775,7 @@ trait BuilderTrait
             ? trim($persistentId, TRIM_DS)
             : $persistentId;
 
-        if($this->cache instanceof Cache){
+        if($this->cache instanceof AbstractCache){
             if($storage !== null){
                 $this->cache->setStorage($storage);
             }
@@ -5814,7 +5814,7 @@ trait BuilderTrait
      * selector fields are included to ensure stability and avoid
      * unnecessary cache fragmentation.
      *
-     * The final key is normalized through Kernel::getCacheId() to
+     * The final key is normalized through Kernel::getRequestCacheId() to
      * guarantee consistent formatting across the system.
      *
      * @return string A stable cache key representing the query state.
@@ -5841,7 +5841,7 @@ trait BuilderTrait
             $prefix .= ':' . implode(':', $keys);
         }
 
-        return Kernel::getCacheId($prefix, true, false);
+        return Kernel::getRequestCacheId($prefix, true, false);
     }
 
     /**

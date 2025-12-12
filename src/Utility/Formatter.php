@@ -12,10 +12,9 @@ declare(strict_types=1);
 namespace Luminova\Utility;
 
 use \PhpToken;
-use Luminova\Luminova;
 use Luminova\Exceptions\InvalidArgumentException;
 
-final class Util
+final class Formatter
 {
 	/**
 	 * Only numeric digits (0–9).
@@ -141,123 +140,6 @@ final class Util
 	 * @var string SANITIZE_DEFAULT
 	 */
 	public const SANITIZE_DEFAULT = 'default';
-
-	/**
-	 * Generate a deterministic human-readable identifier from any scalar value.
-	 *
-	 * The same input always produces the same identifier when using the same
-	 * hashing algorithm. When the GMP extension is available, the hash is
-	 * converted from hexadecimal to a compact Base-36 representation. Otherwise,
-	 * the hexadecimal hash is used as a fallback.
-	 *
-	 * The resulting identifier can be truncated to a fixed length and optionally
-	 * grouped using hyphens for better readability.
-	 *
-	 * @param string $from Value used to generate the identifier.
-	 * @param int $length Maximum length of the formatted identifier, including separators (between: `4` and `64`).
-	 * @param int $group Number of characters per group. Set to `0` or less to disable grouping.
-	 * @param string $algo Hash algorithm supported by {@see hash()} (default: `sha256`).
-	 *
-	 * @return string Returns a deterministic formatted identifier.
-	 * @throws InvalidArgumentException If the hash algorithm is unsupported or
-	 *                                  the length is less than 1.
-	 * 
-	 * @see self::isIdentifier()
-	 *
-	 * @example - Generate an identifier
-	 * ```php
-	 * $id = Util::identifier(12345);
-	 * // 2Y4E9-7QKJ8-W1P6R-V8H
-	 * ```
-	 *
-	 * @example - Disable grouping
-	 * ```php
-	 * $id = Util::identifier('order-1001', 20, 0);
-	 * // 2Y4E97QKJ8W1P6RV8H3
-	 * ```
-	 */
-	public static function identifier(
-		string $from,
-		int $length = 23,
-		int $group = 5,
-		string $algo = 'sha256'
-	): string
-	{
-		if ($length < 4 || $length > 64) {
-			throw new InvalidArgumentException(
-				'Identifier length must be between 4 and 64.'
-			);
-		}
-
-		$hash = Luminova::hash($algo, trim($from), fallbackAlgo: null);
-
-		$raw = function_exists('gmp_init')
-			? strtoupper(gmp_strval(gmp_init($hash, 16), 36))
-			: strtoupper($hash);
-
-		$rawLength = $length;
-
-		if ($group > 0) {
-			$group = min($group, $length);
-			$rawLength = max(1, $length - intdiv($length - 1, $group));
-		}
-
-		$raw = substr(str_pad($raw, $rawLength, '0'), 0, $rawLength);
-
-		return ($group > 0)
-			? implode('-', str_split($raw, $group))
-			: $raw;
-	}
-
-	/**
-	 * Verify that an identifier was generated from the given source value.
-	 *
-	 * This method regenerates the deterministic identifier using the same
-	 * generation parameters and performs a timing-safe comparison against the
-	 * provided identifier.
-	 *
-	 * It first validates the identifier format to quickly reject malformed
-	 * values before performing the hash comparison.
-	 *
-	 * @param string $from Original value used when generating the identifier.
-	 * @param string $identifier Identifier value to verify.
-	 * @param int $length Maximum identifier length including formatting separators.
-	 * @param int $group Number of characters per group when formatting the identifier.
-	 * @param string $algo Hash algorithm used during generation.
-	 *
-	 * @return bool Returns true when the identifier matches the generated value,
-	 *              otherwise false.
-	 *
-	 * @example - Example:
-	 * ```php
-	 * $id = Util::identifier('order-1001');
-	 *
-	 * Util::isIdentifier('order-1001', $id);
-	 * // true
-	 *
-	 * Util::isIdentifier('order-1002', $id);
-	 * // false
-	 * ```
-	 */
-	public static function isIdentifier(
-		string $from,
-		string $identifier,
-		int $length = 23,
-		int $group = 5,
-		string $algo = 'xxh128'
-	): bool
-	{
-		$from = trim($from);
-
-		if (!self::isIdentifierFormat($identifier)) {
-			return false;
-		}
-
-		return hash_equals(
-			self::identifier($from, $length, $group, $algo),
-			strtoupper($identifier)
-		);
-	}
 
 	/**
      * Convert a PHP array into a compact PHP array syntax string.
@@ -481,7 +363,7 @@ final class Util
 	 * - `default`    Removes HTML tags and applies the default sanitization rule.
 	 *
 	 * @param string $value The input string to sanitize or validate.
-	 * @param string $type Sanitization type, such as `self::SANITIZE_*`.
+	 * @param string $type Sanitization type, such as `Formatter::SANITIZE_*`.
 	 * @param string|null $replacement Replacement for disallowed characters,
 	 *                                  or `null` to enable strict validation.
 	 *
@@ -493,18 +375,18 @@ final class Util
 	 * @example - Example:
 	 * ```php
 	 * // Sanitization mode.
-	 * $value = Util::sanitize('<b>Hello</b>', self::SANITIZE_DEFAULT);
+	 * $value = Formatter::sanitize('<b>Hello</b>', Formatter::SANITIZE_DEFAULT);
 	 * // 'Hello'
 	 *
 	 * // Strict validation.
-	 * $uuid = Util::sanitize(
+	 * $uuid = Formatter::sanitize(
 	 *     '550e8400-e29b-41d4-a716-446655440000',
-	 *     self::SANITIZE_UUID,
+	 *     Formatter::SANITIZE_UUID,
 	 *     null
 	 * );
 	 *
 	 * // Throws InvalidArgumentException.
-	 * Util::sanitize('invalid-uuid', self::SANITIZE_UUID, null);
+	 * Formatter::sanitize('invalid-uuid', Formatter::SANITIZE_UUID, null);
 	 * ```
 	 *
 	 * @see self::getSanitizerPattern()
@@ -574,36 +456,6 @@ final class Util
 		}
 
 		return trim($value);
-	}
-
-	/**
-	 * Check whether an identifier matches the expected format.
-	 *
-	 * This method only validates the structure of the identifier and does not
-	 * verify that it was generated from a specific source value.
-	 *
-	 * It is useful for input validation before processing identifiers received
-	 * from external sources.
-	 *
-	 * @param string $identifier Identifier value to validate.
-	 * @param int $group Number of characters expected per group. Set to `0` or
-	 *                    less when validating an ungrouped identifier.
-	 *
-	 * @return bool Returns true when the identifier format is valid, otherwise false.
-	 */
-	private static function isIdentifierFormat(
-		string $identifier,
-		int $group = 5
-	): bool
-	{
-		if ($group <= 0) {
-			return ctype_alnum($identifier);
-		}
-
-		return (bool) preg_match(
-			'/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/',
-			strtoupper($identifier)
-		);
 	}
 
 	/**

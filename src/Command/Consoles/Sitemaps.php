@@ -11,11 +11,11 @@ declare(strict_types=1);
  */
 namespace Luminova\Command\Consoles;
 
-use Luminova\Base\Console;
 use Luminova\Command\Terminal;
 use Luminova\Components\Seo\Sitemap;
+use Luminova\Base\Cli\AbstractConsole;
 
-class Sitemaps extends Console 
+class Sitemaps extends AbstractConsole 
 {
     /**
      * {@inheritdoc}

@@ -27,7 +27,7 @@ use \JsonSerializable;
  * @see https://wiki.php.net/rfc/to-array
  * @see https://www.php.net/manual/en/jsonserializable.jsonserialize.php
  */
-interface Arrayable extends JsonSerializable
+interface ArrayableInterface extends JsonSerializable
 {
     /**
      * Return the object data as an array.

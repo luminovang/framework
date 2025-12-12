@@ -24,10 +24,11 @@ use Luminova\Exceptions\BadMethodCallException;
  * @mixin \Luminova\Template\View
  * 
  * @category View
- * @property \Luminova\Foundation\Core\Application|null $app
+ * @property \Luminova\Foundation\Core\AbstractApplication|null $app
  * 
  * @since 3.6.8
  * @example Usage in templates:
+ * 
  * ```php
  * // Application object
  * $self->app;

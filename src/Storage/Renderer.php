@@ -987,14 +987,10 @@ final class Renderer
      * removable output buffers and returns false without changing the response.
      *
      * @param int $statusCode HTTP status code to send.
-     * @param array<string,string|int|float|bool> $headers Additional response headers.
      *
      * @return false Always returns false.
      */
-    private static function sendErrorHeaders(
-        int $statusCode,
-        array $headers = []
-    ): bool 
+    private static function sendErrorHeaders(int $statusCode): bool 
     {
         if (headers_sent()) {
             Runtime::cleanOutputBuffers('all');
@@ -1003,11 +999,10 @@ final class Renderer
 
         header_remove();
 
-        $headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
-        $headers['Expires'] = '0';
-        $headers['Pragma'] = 'no-cache';
-
-        self::sendHeaders($headers, $statusCode);
+        self::sendHeaders(
+            Header::getNoCacheHeaders(retry: 3600), 
+            $statusCode
+        );
 
         return false;
     }
@@ -1020,20 +1015,32 @@ final class Renderer
      *
      * @param int $expiry Cache lifetime in seconds.
      * @param int $filemtime File modification timestamp.
-     * @param array<string,mixed> $headers Additional response headers.
      *
      * @return true Always returns true.
      */
     private static function sendNotModifiedHeaders(
         int $expiry,
-        int $filemtime,
-        array $headers = []
+        int $filemtime
     ): bool 
     {
+        $headers = Header::getDefault(null);
+
         if ($expiry > 0) {
-            $headers['Expires'] = gmdate('D, d M Y H:i:s \G\M\T', time() + $expiry);
-            $headers['Last-Modified'] = gmdate('D, d M Y H:i:s \G\M\T', $filemtime);
+            $headers['Expires'] = gmdate(
+                'D, d M Y H:i:s \G\M\T', 
+                time() + $expiry
+            );
+            $headers['Last-Modified'] = gmdate(
+                'D, d M Y H:i:s \G\M\T', 
+                $filemtime
+            );
         }
+
+        unset(
+            $headers['Content-Language'], 
+            $headers['Cache-Control'],
+            $headers['Vary']
+        );
 
         self::sendHeaders($headers, 304, $expiry > 0);
 

@@ -20,8 +20,8 @@ use \Traversable;
 use \SplFixedArray;
 use \ArrayIterator;
 use \IteratorAggregate;
-use Luminova\Utility\Util;
-use Luminova\Interface\Arrayable;
+use Luminova\Utility\Formatter;
+use Luminova\Interface\ArrayableInterface;
 use Luminova\Components\String\{Str, Listifier};
 use Luminova\Exceptions\{JsonException, RuntimeException, InvalidArgumentException};
 use function Luminova\Funcs\{
@@ -31,7 +31,7 @@ use function Luminova\Funcs\{
     array_merge_recursive_distinct
 };
 
-class Arr implements ArrayAccess, IteratorAggregate, Countable, Arrayable, Stringable 
+class Arr implements ArrayAccess, IteratorAggregate, Countable, ArrayableInterface, Stringable 
 {
     /**
      * Create a new array instance.
@@ -355,7 +355,7 @@ class Arr implements ArrayAccess, IteratorAggregate, Countable, Arrayable, Strin
             return $object ? Str::of('[]') : '[]';
         }
 
-        $string = Util::minifyArray($this->array);
+        $string = Formatter::minifyArray($this->array);
 
         return $object 
             ? Str::of($string) 
@@ -938,45 +938,43 @@ class Arr implements ArrayAccess, IteratorAggregate, Countable, Arrayable, Strin
     }
 
     /**
-     * Get the item with the lowest value for a given key, or the minimum value from a flat numeric list.
+     * Get the item with the lowest value for a given key, or the minimum value in a numeric list.
      *
-     * For multi-dimensional arrays, it compares values using the specified key and returns the full item
-     * with the smallest value.
+     * For multi-dimensional arrays, compares items using the specified key and returns
+     * the complete item with the lowest value.
      *
-     * If no key is provided, the function treats the input as a flat numeric list and returns the minimum value.
-     * Non-numeric values are ignored in this mode.
+     * When no key is specified, finds the minimum numeric value in the array.
+     * Non-numeric values are ignored.
      *
-     * @param string|null $key Key used for comparison in structured arrays.
+     * @param string|null $key The key used to compare values in multi-dimensional arrays.
      *
-     * @return self Returns the lowest item/value, or empty-array if no valid comparison can be made.
+     * @return self Returns a new array instance containing the lowest item or value, or an empty array if no valid result exists.
      */
     public function min(?string $key = null): self
     {
-        return $this->newArray(array_min(
-            $this->array, 
-            $key
-        ) ?? []);
+        $result = array_min($this->array, $key) ?? [];
+
+        return $this->newArray(is_array($result) ? $result : [$result]);
     }
 
     /**
-     * Get the item with the highest value for a given key, or the maximum value from a flat numeric list.
+     * Get the item with the highest value for a given key, or the maximum value in a numeric list.
      *
-     * For multi-dimensional arrays, it compares values using the specified key and returns the full item
-     * with the largest value.
+     * For multi-dimensional arrays, compares items using the specified key and returns
+     * the complete item with the highest value.
      *
-     * If no key is provided, the function treats the input as a flat numeric list and returns the maximum value.
-     * Non-numeric values are ignored in this mode.
+     * When no key is specified, finds the maximum numeric value in the array.
+     * Non-numeric values are ignored.
      *
-     * @param string|null $key Key used for comparison in structured arrays.
+     * @param string|null $key The key used to compare values in multi-dimensional arrays.
      *
-     * @return self Returns the highest item/value, or empty-array if no valid comparison can be made.
+     * @return self Returns a new array instance containing the highest item or value, or an empty array if no valid result exists.
      */
-    public function max(?string $key = null): mixed
+    public function max(?string $key = null): self
     {
-        return $this->newArray(array_max(
-            $this->array, 
-            $key
-        ) ?? []);
+        $result = array_max($this->array, $key) ?? [];
+
+        return $this->newArray(is_array($result) ? $result : [$result]);
     }
 
     /**
@@ -1121,15 +1119,15 @@ class Arr implements ArrayAccess, IteratorAggregate, Countable, Arrayable, Strin
         bool $object = false,
         int $flags = JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT, 
         int $depth = 512
-    ): ?string
+    ): Stringable|string|null
     {
         $json = $this->toJson($flags, $depth);
 
-        if($json  === null){
-            return null;
+        if(!$object || $json === null){
+            return $json;
         }
 
-        return $object ? Str::of($json) : $json;
+        return Str::of($json);
     }
 
     /**
@@ -1150,6 +1148,7 @@ class Arr implements ArrayAccess, IteratorAggregate, Countable, Arrayable, Strin
     ): ?object
     {
         $throwable = (bool) ($flags & JSON_THROW_ON_ERROR);
+
         $json = $this->toJson($throwable ? JSON_THROW_ON_ERROR : 0);
         
         if($json === null){
@@ -1157,7 +1156,15 @@ class Arr implements ArrayAccess, IteratorAggregate, Countable, Arrayable, Strin
         }
 
         try{
-            return json_decode($json, false, $depth, $flags) ?: null;
+            $result = json_decode($json, false, $depth, $flags);
+
+            if(is_object($result)){
+                return $result;
+            }
+
+            if(is_array($result)){
+                return (object) $result;
+            }
         }catch(\JsonException $e){
             if($throwable){
                 throw new JsonException(
@@ -1166,9 +1173,9 @@ class Arr implements ArrayAccess, IteratorAggregate, Countable, Arrayable, Strin
                     $e->getPrevious()
                 );
             }
-
-            return null;
         }
+
+        return null;
     }
 
     /**
@@ -1408,7 +1415,7 @@ class Arr implements ArrayAccess, IteratorAggregate, Countable, Arrayable, Strin
      * or can be converted into arrays, such as Traversable objects, ArrayObject,
      * SplFixedArray, Stringable (JSON or serialized), and instances of Arr.
      *
-     * @param Traversable|ArrayAccess|Stringable|Arr|array $source The source data to convert into an array. 
+     * @param Traversable|ArrayAccess|Stringable|ArrayableInterface|Arr|array $source The source data to convert into an array. 
      *  Supports:
      *     - ArrayObject, IteratorAggregate, Traversable
      *     - Arr or any object implementing `toArray()`
@@ -1479,9 +1486,9 @@ class Arr implements ArrayAccess, IteratorAggregate, Countable, Arrayable, Strin
             }
             
             if (
-                ($source instanceof self) ||
-                ($source instanceof SplFixedArray) || 
-                method_exists($source, 'toArray')
+                ($source instanceof ArrayableInterface)
+                || ($source instanceof SplFixedArray)
+                || method_exists($source, 'toArray')
             ) {
                 return $source->toArray();
             }

@@ -13,7 +13,7 @@ namespace Luminova\Base;
 
 use Luminova\Interface\LazyObjectInterface;
 
-abstract class Mailer implements LazyObjectInterface
+abstract class AbstractEmailTemplate implements LazyObjectInterface
 {
     /**
      * Define the email subject.

@@ -18,23 +18,23 @@ use \mysqli_result;
 use Luminova\Runtime;
 use Luminova\Luminova;
 use Luminova\Database\Helpers\Util;
-use Luminova\Config\DatabaseConfig;
+use Luminova\Base\Database\AbstractConfig;
 use Luminova\Database\Query\Helpers\Debugger;
 use Luminova\Interface\DatabaseDriverInterface;
 use Luminova\Exceptions\{ErrorCode, DatabaseException};
-use Luminova\Database\Driver\Helpers\AbstractBaseDriver;
+use Luminova\Database\Driver\Helpers\AbstractDatabaseDriver;
 
 /**
  * @implements DatabaseDriverInterface<mysqli>
  */
-final class MysqliDriver extends AbstractBaseDriver implements DatabaseDriverInterface 
+final class MysqliDriver extends AbstractDatabaseDriver implements DatabaseDriverInterface 
 {
     /**
      * Mysqli Database connection instance.
      * 
      * @var mysqli|null $connection 
      */
-    private ?mysqli $connection = null; 
+    protected ?mysqli $connection = null; 
 
     /**
      * mysqli statement, result object or false.
@@ -164,7 +164,7 @@ final class MysqliDriver extends AbstractBaseDriver implements DatabaseDriverInt
     /**
      * {@inheritdoc}
      */
-    public function __construct(DatabaseConfig $config) 
+    public function __construct(AbstractConfig $config) 
     {
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
         

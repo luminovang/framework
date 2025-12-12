@@ -78,7 +78,7 @@ final class Schema
      * @param string $tableName The name of the table (non-empty string).
      * @param (Closure(Table $table): Table) $onTable The callback function that defines the table structure.
      * 
-     * @return bool
+     * @return bool True if successful, otherwise false.
      * @throws DatabaseException If any error occurred.
      * @see Migration::up()
      * 
@@ -115,7 +115,7 @@ final class Schema
                 self::$columns = $table->getColumns();
                 Terminal::writeln("Table Creation SQL query string.", 'green');
                 Terminal::newLine();
-                Terminal::writeln($table->getCreateQuery());
+                Terminal::writeln($table->getQueryDefinition());
                 Terminal::newLine();
                 return true;
             }
@@ -125,7 +125,7 @@ final class Schema
                 return true;
             }
 
-            $query = $table->getCreateQuery();
+            $query = $table->getQueryDefinition();
             $inTransaction = false;
 
             if(!self::$db->inTransaction()){

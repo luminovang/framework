@@ -62,7 +62,7 @@ interface RequestInterface extends \Psr\Http\Message\RequestInterface
      *        from `apache_request_headers()` or `$_SERVER`.
      * @param string|null $protocolVersion The HTTP protocol version.
      *
-     * @return RequestInterface Returns a new or shared request instance.
+     * @return RequestInterface Returns a shared request instance.
      *
      * @link https://luminova.ng/docs/0.0.0/http/request
      *

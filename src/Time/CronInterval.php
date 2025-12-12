@@ -11,11 +11,12 @@ declare(strict_types=1);
  */
 namespace Luminova\Time;
 
+use \DateTime;
 use \DateTimeZone;
-use Luminova\Time\Time;
-use Luminova\Exceptions\RuntimeException;
+use \DateTimeImmutable;
+use Luminova\Exceptions\DateTimeException;
 
-class CronInterval 
+final class CronInterval 
 {
     /**
      * Days of the week full and short names.
@@ -23,107 +24,108 @@ class CronInterval
      * @var array $dayNamesMap
      */
     private static array $dayNames = [
-        'SUN' => 'Sunday',
-        'MON' => 'Monday',
-        'TUE' => 'Tuesday',
-        'WED' => 'Wednesday',
-        'RHU' => 'Thursday',
-        'FRI' => 'Friday',
-        'SAT' => 'Saturday'
+        'SUN' => '0',
+        'MON' => '1',
+        'TUE' => '2',
+        'WED' => '3',
+        'THU' => '4',
+        'FRI' => '5',
+        'SAT' => '6'
     ];
 
     /**
-     * Fixed intervals mapping.
+     * Cache intervals mapping.
      *
-     * @var array $fixedIntervals
+     * @var array $cachedIntervals
      */
-    private static array $fixedIntervals = [
-        '* * * * *' => 'PT1M',       // Every minute
-        '0 * * * *' => 'PT1H',       // Every hour
-        '0 0 * * 0' => 'P1W',        // Weekly on Sunday
-        '0 0 0 0 1' => 'P1W',        // Weekly on Sunday
-        '0 0 1 * *' => 'first day of this month',        // Monthly on the 1st day
-        '0 0 1 1 *' => '1 january',        // Yearly on January 1st
-
-    
-        // Every N minutes
-        '*/1 * * * *' => 'PT1M',     // Every 1 minute
-        '*/2 * * * *' => 'PT2M',     // Every 2 minutes
-        '*/3 * * * *' => 'PT3M',     // Every 3 minutes
-        '*/5 * * * *' => 'PT5M',     // Every 5 minutes
-        '*/10 * * * *' => 'PT10M',   // Every 10 minutes
-        '*/15 * * * *' => 'PT15M',   // Every 15 minutes
-        '*/30 * * * *' => 'PT30M',   // Every 30 minutes
-    
-        // Every N hours
-        '0 */1 * * *' => 'PT1H',     // Every 1 hour
-        '0 */2 * * *' => 'PT2H',     // Every 2 hours 
-        '0 */3 * * *' => 'PT3H',     // Every 3 hours
-        '0 */4 * * *' => 'PT4H',     // Every 4 hours
-        '0 */6 * * *' => 'PT6H',     // Every 6 hours
-        '0 */12 * * *' => 'PT12H',   // Every 12 hours 
-    
-        // Every N days
-        '0 0 */3 * *' => 'P3D',      // Every 3 days
-        '0 0 */5 * *' => 'P5D',      // Every 5 days
-        '0 0 */7 * *' => 'P7D',      // Every 7 days
-        '0 0 */10 * *' => 'P10D',    // Every 10 days
-        '0 0 */15 * *' => 'P15D',    // Every 15 days
-        '0 0 */30 * *' => 'P30D',    // Every 30 days
-
-        // Week N
-        '* * * * 0' => 'this Sunday', // Last day of week
-    
-        // Every N months
-        '0 0 28-31 * *' => 'last day of this month',    // Last day of the month
-        '0 0 1 */1 *' => 'P1M',      // Every 1 month
-        '0 0 1 */2 *' => 'P2M',      // Every 2 months
-        '0 0 1 */3 *' => 'P3M',      // Every 3 months
-        '0 0 1 */4 *' => 'P4M',      // Every 4 months
-        '0 0 1 */6 *' => 'P6M',      // Every 6 months
-        '0 0 1 */12 *' => 'P12M',    // Every 12 months
-    ];    
+    private static array $cachedIntervals = [];    
 
     /**
-     * Converts a cron expression to a PHP interval string.
+     * Converts a cron expression into a PHP interval representation.
      *
-     * @param string $expression The cron expression to convert.
-     * @param DateTimeZone|string|null $timezone Optional. The timezone for date calculations. Default is null.
-     * 
-     * @return string|null The PHP interval string on success, null on error.
-     * @throws RuntimeException If the cron expression is invalid.
+     * Supports common fixed intervals and calculates intervals for other
+     * valid five-field cron expressions.
      *
+     * @param string $expression The five-field cron expression.
+     * @param DateTimeImmutable|null $now Optional datatime for deterministic result.
+     * @param DateTimeZone|string|null $timezone Optional timezone for date calculations.
+     *
+     * @return string Return the calculated date interval.
+     *
+     * @throws DateTimeException If the cron expression is empty or invalid.
+     *
+     * @example - Cron expression format:
      * ```text
      * *    *    *    *    *
-     * * -    -    -    -    -
      * |    |    |    |    |
-     * |    |    |    |    +----- day of week (0 - 6) (Sunday=0)
-     * |    |    |    +---------- month (1 - 12)
-     * |    |    +--------------- day of month (1 - 31)
-     * |    +-------------------- hour (0 - 23)
-     * +------------------------- minute (0 - 59)
+     * |    |    |    |    +----- Day of week (0 - 6, Sunday = 0)
+     * |    |    |    +---------- Month (1 - 12)
+     * |    |    +--------------- Day of month (1 - 31)
+     * |    +-------------------- Hour (0 - 23)
+     * +------------------------- Minute (0 - 59)
      * ```
      */
-    public static function convert(string $expression, DateTimeZone|string|null $timezone = null): array|string
+    public static function convert(
+        string $expression,
+        ?DateTimeImmutable $now = null,
+        DateTimeZone|string|null $timezone = null
+    ): string 
     {
-        if($expression === '' || strlen($expression) < 5){
-            throw new RuntimeException(sprintf('Invalid cron timestamp expressions "%s".', $expression));
+        $expression = trim($expression);
+
+        if ($expression === '') {
+            throw new DateTimeException(
+                'Cron expression cannot be empty.'
+            );
         }
 
-        if(isset(self::$fixedIntervals[$expression])){
-            return self::$fixedIntervals[$expression];
-        }
-
+        $expression = preg_replace('/\s+/', ' ', $expression) ?? $expression;
         $parts = explode(' ', $expression);
 
         if (count($parts) !== 5) {
-            throw new RuntimeException('Invalid cron expression format (expected 5 parts).');
+            throw new DateTimeException(sprintf(
+                'Invalid cron expression "%s". Expected exactly five fields.',
+                $expression
+            ));
+        }
+
+        $key = $expression;
+
+        if($now !== null){
+            $key .= (string) $now->getTimestamp();
+
+            if($timezone === null){
+                $timezone = $now->getTimezone();
+            }
+        }
+
+        $key .= ($timezone instanceof DateTimeZone) 
+            ? $timezone->getName()
+            : (string) $timezone;
+
+        if (isset(self::$cachedIntervals[$key])) {
+            return self::$cachedIntervals[$key];
+        }
+
+        $fixed = self::getFixedInterval($expression);
+
+        if ($fixed !== null) {
+            return self::$cachedIntervals[$key] = $fixed;
         }
 
         [$minute, $hour, $day, $month, $weekday] = $parts;
-        $seconds = self::intervalInSeconds($minute, $hour, $day, $month, $weekday, $timezone);
 
-        return 'PT' . $seconds . 'S';
+        $seconds = self::intervalInSeconds(
+            $minute,
+            $hour,
+            $day,
+            $month,
+            $weekday,
+            $timezone,
+            $now
+        );
+
+        return self::$cachedIntervals[$key] = 'PT' . $seconds . 'S';
     }
 
     /**
@@ -136,110 +138,294 @@ class CronInterval
      * @param string $weekday The weekday component of the cron expression.
      * @param DateTimeZone|string|null $timezone Optional. The timezone for date calculations. Default is null.
      * 
-     * @return int The interval in seconds.
+     * @return int Return the converted interval in seconds.
      */
     private static function intervalInSeconds(
-        string $minute, 
-        string $hour, 
-        string $day, 
-        string $month, 
-        string $weekday, 
-        DateTimeZone|string|null $timezone = null
-    ): int
+        string $minute,
+        string $hour,
+        string $day,
+        string $month,
+        string $weekday,
+        DateTimeZone|string|null $timezone = null,
+        ?DateTimeImmutable $now = null
+    ): int 
     {
-        $now = Time::now($timezone);
-        $nextRun = clone $now;
-    
-        if ($minute === '*') {
-            $nextRun = $nextRun->modify('+1 minute');
-        } elseif (str_starts_with($minute, '*/')) {
-            $interval = self::parseFormat($minute);
-            $nextRun = $nextRun->modify('+' . $interval . ' minutes');
-        }
-    
-        if ($hour !== '*') {
-            if (str_starts_with($hour, '*/')) {
-                $interval = self::parseFormat($hour);
-                $nextRun = $nextRun->modify('+' . $interval . ' hours');
-            } else {
-                $interval = (int) $hour;
-                $minute = (int) $minute;
-                $nextRun = $nextRun->setTime($interval, $minute);
+        $now ??= new DateTime('now', $timezone);
+        //$now = Time::now($timezone);
+
+        // Preserve nominal intervals for simple recurring schedules.
+        $unrestricted = $day === '*'
+            && $month === '*'
+            && $weekday === '*';
+
+        if ($unrestricted) {
+            if (
+                preg_match('/^\*\/([1-9]\d*)$/', $minute, $matches)
+                && $hour === '*'
+            ) {
+                return (int) $matches[1] * 60;
+            }
+
+            if ($minute === '*' && $hour === '*') {
+                return 60;
+            }
+
+            if (ctype_digit($minute) && $hour === '*') {
+                return 3600;
+            }
+
+            if (
+                $minute === '0'
+                && preg_match('/^\*\/([1-9]\d*)$/', $hour, $matches)
+            ) {
+                return (int) $matches[1] * 3600;
             }
         }
-    
-        if ($day !== '*' && str_starts_with($day, '*/')) {
-            $interval = self::parseFormat($day);
-            $nextRun = $nextRun->modify('+' . $interval . ' days');
+
+        // Parse all cron fields.
+        $minutes = self::parseFormat($minute, 0, 59);
+        $hours = self::parseFormat($hour, 0, 23);
+        $days = self::parseFormat($day, 1, 31);
+        $months = self::parseFormat($month, 1, 12);
+        $weekdays = self::getDayOfWeek($weekday);
+
+        // Start searching from today's midnight.
+        $date = clone $now;
+        $date = $date->setTime(0, 0, 0);
+
+        for ($i = 0; $i < 366 * 8; $i++) {
+            $monthMatches = in_array(
+                (int) $date->format('n'),
+                $months,
+                true
+            );
+
+            if ($monthMatches) {
+                $dayMatches = in_array(
+                    (int) $date->format('j'),
+                    $days,
+                    true
+                );
+
+                $weekdayMatches = in_array(
+                    (int) $date->format('w'),
+                    $weekdays,
+                    true
+                );
+
+                // Standard cron day-of-month/day-of-week matching.
+                $calendarMatches = match (true) {
+                    $day === '*' && $weekday === '*' => true,
+                    $day === '*' => $weekdayMatches,
+                    $weekday === '*' => $dayMatches,
+                    default => $dayMatches || $weekdayMatches,
+                };
+
+                if ($calendarMatches) {
+                    foreach ($hours as $h) {
+                        foreach ($minutes as $m) {
+                            $nextRun = $date->setTime($h, $m, 0);
+
+                            // Avoid invalid local times during DST changes.
+                            if (
+                                (int) $nextRun->format('G') !== $h ||
+                                (int) $nextRun->format('i') !== $m
+                            ) {
+                                continue;
+                            }
+
+                            if ($nextRun > $now) {
+                                return $nextRun->getTimestamp()
+                                    - $now->getTimestamp();
+                            }
+                        }
+                    }
+                }
+            }
+
+            $date = $date->modify('+1 day');
         }
-    
-        if ($month !== '*' && str_starts_with($month, '*/')) {
-            $interval = self::parseFormat($month);
-            $nextRun = $nextRun->modify('+' . $interval . ' months');
-        }
-    
-        if ($weekday !== '*') {
-            $nextRun = $nextRun->modify('next ' . self::getDayOfWeek($weekday));
-        }
-    
-        return $nextRun->getTimestamp() - $now->getTimestamp();
+
+        throw new DateTimeException(
+            'Unable to find the next execution time for the cron expression.'
+        );
     }
-    
+
     /**
-     * Determines the day of the week based on the provided weekday component.
+     * Parses the weekday component of a cron expression.
      *
-     * @param string $weekday The weekday component of the cron expression.
-     * 
-     * @return string The full name of the day of the week.
-     * @throws RuntimeException If the weekday component is invalid.
+     * @param string $weekday The weekday component.
+     *
+     * @return array<int> The matching weekday numbers (0 = Sunday).
+     *
+     * @throws DateTimeException If the weekday component is invalid.
      */
-    private static function getDayOfWeek(string $weekday): string
+    private static function getDayOfWeek(string $weekday): array
     {
-        if (is_numeric($weekday)) {
-            return array_values(self::$dayNames)[$weekday % 7];
-        } 
-        
         $weekday = strtoupper($weekday);
-        
-        if (isset(self::$dayNames[$weekday])) {
-            return self::$dayNames[$weekday];
-        }
-    
-        throw new RuntimeException(sprintf('Invalid weekday "%s".', $weekday));
-    }    
+
+        $weekday = preg_replace_callback(
+            '/[A-Z]{3}/',
+            static function (array $matches): string {
+                $name = $matches[0];
+
+                if (!isset(self::$dayNames[$name])) {
+                    throw new DateTimeException(
+                        sprintf('Invalid weekday "%s".', $name)
+                    );
+                }
+
+                return self::$dayNames[$name];
+            },
+            $weekday
+        ) ?? $weekday;
+
+        $days = self::parseFormat($weekday, 0, 7);
+
+        // Both 0 and 7 represent Sunday in cron.
+        return array_values(array_unique(array_map(
+            static fn(int $day): int => $day % 7,
+            $days
+        )));
+    }
 
     /**
-     * Parses the format of the cron expression component.
+     * Parses a cron field into its matching numeric values.
      *
-     * @param string $component The component of the cron expression.
-     * 
-     * @return int The parsed value of the component.
-     * @throws RuntimeException If the component format is invalid.
+     * @param string $component The cron field component.
+     * @param int $min The minimum permitted value.
+     * @param int $max The maximum permitted value.
+     *
+     * @return array<int> The matching values.
+     *
+     * @throws DateTimeException If the component contains invalid values.
      */
-    private static function parseFormat(string $component): int
+    private static function parseFormat(
+        string $component,
+        int $min = 0,
+        int $max = 59
+    ): array 
     {
-        if ($component === '*') {
-            return 1; 
+        if ($component === '') {
+            throw new DateTimeException('Cron component cannot be empty.');
         }
-        
-        if (str_starts_with($component, '*/')) {
-            return (int) substr($component, 2);
-        } 
 
-        $values = explode(',', $component);
-        $validValues = [];
+        $values = [];
 
-        foreach ($values as $value) {
-            $value = (int) $value; 
-            if ($value >= 0 && $value <= ($component === 'M' ? 12 : 59)) { 
-                $validValues[] = $value;
+        foreach (explode(',', $component) as $part) {
+            if (!preg_match(
+                '/^(\*|\d+(?:-\d+)?)(?:\/(\d+))?$/',
+                $part,
+                $matches
+            )) {
+                throw new DateTimeException(
+                    sprintf('Invalid cron component "%s".', $component)
+                );
+            }
+
+            $range = $matches[1];
+            $step = isset($matches[2]) ? (int) $matches[2] : 1;
+
+            if ($step < 1) {
+                throw new DateTimeException(
+                    sprintf('Invalid step in component "%s".', $component)
+                );
+            }
+
+            if ($range === '*') {
+                $start = $min;
+                $end = $max;
+            } elseif (str_contains($range, '-')) {
+                [$start, $end] = array_map(
+                    'intval',
+                    explode('-', $range, 2)
+                );
             } else {
-                throw new RuntimeException("Invalid value '$value' in component '$component'");
+                $start = (int) $range;
+                $end = isset($matches[2]) ? $max : $start;
+            }
+
+            if (
+                $start < $min ||
+                $end > $max ||
+                $start > $end
+            ) {
+                throw new DateTimeException(
+                    sprintf(
+                        'Invalid range "%s" in component "%s".',
+                        $range,
+                        $component
+                    )
+                );
+            }
+
+            for ($value = $start; $value <= $end; $value += $step) {
+                $values[] = $value;
             }
         }
 
-        return ($validValues === []) 
-            ? count($values) 
-            : max($validValues); 
+        $values = array_values(array_unique($values));
+
+        sort($values, SORT_NUMERIC);
+
+        return $values;
+    }
+
+    /**
+     * Resolves common cron expressions to their corresponding intervals.
+     *
+     * Supports predefined minute, hour, day, week, month, and year intervals.
+     * Returns null for unsupported expressions.
+     *
+     * @param string $expression The cron expression to resolve.
+     *
+     * @return ?string The corresponding interval or null if unsupported.
+     */
+    private static function getFixedInterval(string $expression): ?string
+    {
+        return match ($expression) {
+            // Fixed intervals
+            '* * * * *',
+            '*/1 * * * *'       => 'PT1M',
+
+            '0 * * * *',
+            '0 */1 * * *'       => 'PT1H',
+
+            '0 0 * * 0'         => 'P1W',
+            '0 0 1 * *'         => 'P1M',
+            '0 0 1 1 *'         => 'P1Y',
+
+            // Every N minutes
+            '*/2 * * * *'       => 'PT2M',
+            '*/3 * * * *'       => 'PT3M',
+            '*/5 * * * *'       => 'PT5M',
+            '*/10 * * * *'      => 'PT10M',
+            '*/15 * * * *'      => 'PT15M',
+            '*/30 * * * *'      => 'PT30M',
+
+            // Every N hours
+            '0 */2 * * *'       => 'PT2H',
+            '0 */3 * * *'       => 'PT3H',
+            '0 */4 * * *'       => 'PT4H',
+            '0 */6 * * *'       => 'PT6H',
+            '0 */12 * * *'      => 'PT12H',
+
+            // Every N days (calendar day-of-month steps)
+            '0 0 */3 * *'       => 'P3D',
+            '0 0 */5 * *'       => 'P5D',
+            '0 0 */7 * *'       => 'P7D',
+            '0 0 */10 * *'      => 'P10D',
+            '0 0 */15 * *'      => 'P15D',
+            '0 0 */30 * *'      => 'P30D',
+
+            // Every N months
+            '0 0 1 */2 *'       => 'P2M',
+            '0 0 1 */3 *'       => 'P3M',
+            '0 0 1 */4 *'       => 'P4M',
+            '0 0 1 */6 *'       => 'P6M',
+            '0 0 1 */12 *'      => 'P12M',
+
+            default             => null,
+        };
     }
 }

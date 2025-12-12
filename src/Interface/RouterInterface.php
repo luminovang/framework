@@ -15,7 +15,7 @@ use \Closure;
 use \Psr\Http\Message\ResponseInterface;
 use Luminova\Exceptions\RouterException;
 use Luminova\Routing\{Prefix, Segments};
-use Luminova\Foundation\Core\Application;
+use Luminova\Foundation\Core\AbstractApplication;
 use Luminova\Interface\ContentResponseInterface;
 
 /**
@@ -42,11 +42,11 @@ interface RouterInterface
     /**
      * Set application object.
      *
-     * @param Application $app The application object to assign.
+     * @param AbstractApplication $app The application object to assign.
      * 
      * @return self The router instance.
      */
-    public function setApplication(Application $app): self;
+    public function setApplication(AbstractApplication $app): self;
 
     /**
      * Register a controller namespace for application routing.
@@ -66,7 +66,7 @@ interface RouterInterface
      *                         characters.
      *
      * @note The root controller namespaces for MVC and HMVC applications are
-     *       predefined by {@see Luminova\Foundation\Core\Application}.
+     *       predefined by {@see Luminova\Foundation\Core\AbstractApplication}.
      */
     public function addNamespace(string $namespace): self; 
     
@@ -492,7 +492,7 @@ interface RouterInterface
      * Router::onError([AppError::class, 'onError'], '/users/');
      *
      * // Using a closure.
-     * Router::onError(function (int $status, Segment $segments, Application $app): int {
+     * Router::onError(function (int $status, Segment $segments, AbstractApplication $app): int {
      *     // Handle the error.
      * }, '/admin');
      * ```

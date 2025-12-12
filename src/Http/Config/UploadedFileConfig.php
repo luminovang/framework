@@ -12,10 +12,10 @@ declare(strict_types=1);
 namespace Luminova\Http\Config;
 
 use Luminova\Http\File;
-use Luminova\Interface\Arrayable;
 use Luminova\Exceptions\RuntimeException;
+use Luminova\Interface\ArrayableInterface;
 
-class UploadedFileConfig implements Arrayable
+class UploadedFileConfig implements ArrayableInterface
 {
     /**
      * File configuration options keys

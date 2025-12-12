@@ -109,12 +109,12 @@ class ErrorCode
     /** 
      * @var int INTEGRITY_CONSTRAINT_VIOLATION 
      */
-    public final const INTEGRITY_CONSTRAINT_VIOLATION = 23000;
+    public final const INTEGRITY_CONSTRAINT_VIOLATION = '23000';
     
     /** 
      * @var int SQL_SYNTAX_ERROR_OR_ACCESS_VIOLATION 
      */
-    public final const SQL_SYNTAX_ERROR_OR_ACCESS_VIOLATION = 42000;
+    public final const SQL_SYNTAX_ERROR_OR_ACCESS_VIOLATION = '42000';
 
     // MySQL Error Codes
     /** 
@@ -146,7 +146,7 @@ class ErrorCode
     /** 
      * @var string INVALID_AUTHORIZATION_SPECIFICATION 
      */
-    public final const INVALID_AUTHORIZATION_SPECIFICATION = 28000;
+    public final const INVALID_AUTHORIZATION_SPECIFICATION = '28000';
     
     /** 
      * @var string INVALID_CATALOG_NAME 
@@ -252,7 +252,7 @@ class ErrorCode
     /** 
      * @var int VIEW_NOT_FOUND 
      */
-    public final const VIEW_NOT_FOUND = 404;
+    public final const VIEW_NOT_FOUND = 4041;
     
     /** 
      * @var int INPUT_VALIDATION_ERROR 
@@ -421,9 +421,9 @@ class ErrorCode
 
     // SQLite Error Codes
     /** 
-     * @var int DATABASE_IS_FULL 
+     * @var int DATABASE_STORAGE_FULL 
      */
-    public final const DATABASE_IS_FULL = 5;
+    public final const DATABASE_STORAGE_FULL = 5;
     
     /** 
      * @var int DATABASE_LOCKED 
@@ -636,7 +636,7 @@ class ErrorCode
             self::STORAGE_ERROR 
                 => ['Storage Error', 'A storage operation failed'],
             self::VIEW_NOT_FOUND 
-                => ['View Not Found', 'The requested view could not be found'],
+                => ['Template Not Found', 'The requested view template could not be found'],
             self::INPUT_VALIDATION_ERROR 
                 => ['Validation Error', 'The provided input failed validation'],
             self::ROUTING_ERROR 
@@ -707,7 +707,7 @@ class ErrorCode
                 => ['Process Error', 'A process execution error occurred'],
 
             // SQLite Error Codes
-            self::DATABASE_IS_FULL 
+            self::DATABASE_STORAGE_FULL 
                 => ['Database Full', 'The database has reached its storage limit'],
             self::DATABASE_LOCKED 
                 => ['Database Locked', 'The database is currently locked'],

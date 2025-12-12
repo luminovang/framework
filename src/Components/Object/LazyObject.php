@@ -217,11 +217,13 @@ class LazyObject implements LazyObjectInterface, Stringable, JsonSerializable
      */
     public function getLazyReflector(?string $property = null): ReflectionClass|ReflectionProperty|null
     {
-        if($property === null){
-            return self::$reflector;
+        if(!self::$reflector instanceof ReflectionClass){
+            return null;
         }
 
-        return self::$reflector->getProperty($property);
+        return ($property === null) 
+            ? self::$reflector 
+            : self::$reflector->getProperty($property);
     }
 
     /**

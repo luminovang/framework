@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Luminova Framework background task queue and execution.
+ * Luminova Framework background database task queue and execution.
  *
  * @package Luminova
  * @author Ujah Chigozie Peter
@@ -21,7 +21,7 @@ use Luminova\Command\Input;
 use Luminova\Logger\Logger;
 use Luminova\Storage\Filesystem;
 use Luminova\Utility\Serializer;
-use Luminova\Base\Helper\QueueTables;
+use Luminova\Base\Helper\TaskQueueTables;
 use \Opis\Closure\Serializer as OpisSerializer;
 use Luminova\Database\{Connection, Helpers\Scheme};
 use Luminova\Interface\{ 
@@ -40,7 +40,7 @@ use Luminova\Exceptions\{
 };
 use function Luminova\Funcs\make_dir;
 
-abstract class Queue
+abstract class AbstractTaskQueue
 {
     /**
      * Task is created but has not yet started.
@@ -249,11 +249,11 @@ abstract class Queue
      * Enable event logging for task execution monitoring.
      * 
      * Set to false to disable logging. This flag is used when running:
-     * `php novakit task:listen`.
+     * `php novakit task:tail`.
      * 
-     * @var bool $eventLogging
+     * @var bool $taskEventTailing
      */
-    public bool $eventLogging = false;
+    public bool $taskEventTailing = false;
 
     /**
      * Current execution mode (e.g., "default", "cli").
@@ -359,7 +359,7 @@ abstract class Queue
      */
     public static function __callStatic(string $method, array $arguments): mixed
     {
-        $instance = static::getInstance();
+        $instance = static::create();
 
          if (!method_exists($instance, $method)) {
             throw new BadMethodCallException(sprintf(
@@ -383,9 +383,9 @@ abstract class Queue
      *
      * @example - Example:
      * ```php
-     * use Luminova\Base\Queue;
+     * use Luminova\Base\AbstractTaskQueue;
      * 
-     * class UserTaskQueue extends Queue
+     * class TaskQueue extends AbstractTaskQueue
      * {
      *     protected function onCreate(): void
      *     {
@@ -405,7 +405,7 @@ abstract class Queue
     *
     * @return static Returns the singleton instance of the class.
     */
-    public static function getInstance(): static
+    public static function create(): static
     {
         if (!static::$instance instanceof static) {
             static::$instance = new static();
@@ -535,7 +535,7 @@ abstract class Queue
    
         switch ($context) {
             case 'event':
-                if (!$this->eventLogging) {
+                if (!$this->taskEventTailing) {
                     return null;
                 }
 
@@ -585,9 +585,7 @@ abstract class Queue
      * ```php
      * namespace App\Tasks;
      * 
-     * use Luminova\Base\Queue;
-     * 
-     * class TaskQueue extends Queue
+     * class TaskQueue extends Luminova\Base\AbstractTaskQueue
      * {
      *      public function tasks(): ?array 
      *      {
@@ -606,9 +604,9 @@ abstract class Queue
      *      }
      * }
      * ```
-     * @see batchEnqueue()
-     * @see enqueue()
-     * @see stage()
+     * @see self::batchEnqueue()
+     * @see self::enqueue()
+     * @see self::stage()
      */
     abstract protected function tasks(): ?array;
 
@@ -710,9 +708,9 @@ abstract class Queue
         try{
             $db = $this->database();
             $driver = strtolower($db->getDriver());
-            $table = new QueueTables($db, $this->table);
+            $table = new TaskQueueTables($db, $this->table);
 
-            return match ($driver) {
+            return (bool) match ($driver) {
                 'mysql'       => $table->createMysql(),
                 'sqlite'      => $table->createSqlite(),
                 'sqlsrv',
@@ -971,7 +969,7 @@ abstract class Queue
                     
                     uwait(0.5);
                 }elseif($inTransaction){
-                    $db->rollback("tid_{$tid}");
+                    $db->rollback(name: "tid_{$tid}");
                 }
             }
 
@@ -1072,7 +1070,11 @@ abstract class Queue
         bool $withTotal = false
     ): ?array 
     {
-        $filtered = in_array($status, [self::ALL, self::EXECUTABLE, self::FOREVER], true);
+        $filtered = in_array(
+            $status, 
+            [self::ALL, self::EXECUTABLE, self::FOREVER], 
+            true
+        );
         $countColumn = '';
         $isSingle = $id !== null;
 
@@ -1118,9 +1120,9 @@ abstract class Queue
               )
             : $stmt->fetchAll(FETCH_ASSOC);
 
-         if($this->returnAsTaskModel){
-            return $stmt->fetchObject(Task::class) ?: null;
-        }
+        // if($this->returnAsTaskModel){
+        //     return $stmt->fetchObject(Task::class) ?: null;
+        // }
 
         if(!$result){
             return null;
@@ -1649,7 +1651,7 @@ abstract class Queue
         }
 
         if (!class_exists(OpisSerializer::class)){
-            return Serializer::isClosure($handler) 
+            return Serializer::isAnonymous($handler) 
                 ? [Serializer::class, true] 
                 : [null, false];
         }
@@ -1855,9 +1857,13 @@ abstract class Queue
         }
 
         if($isObject && $instance){
-            $isInvokable = ($instance instanceof InvokableInterface);
             $isQueueable = ($instance instanceof QueueableInterface);
             $isAutoDelete = $isQueueable && $instance->deleteOnCompletion();
+            $isInvokable = (
+                $isQueueable
+                || $instance instanceof InvokableInterface 
+                || method_exists($instance, '__invoke')
+            );
 
             if(
                 ($this->input instanceof Input) 
@@ -2200,7 +2206,7 @@ abstract class Queue
             ($this->onComplete)($id, $handler, $status);
         }
 
-        if (!$this->eventLogging || $this->mode !== 'cli') {
+        if (!$this->taskEventTailing || $this->mode !== 'cli') {
             return;
         }
 
@@ -2272,7 +2278,7 @@ abstract class Queue
         $this->running = true;
         $this->result = [];
 
-        if($this->mode === 'cli' && $this->eventLogging){
+        if($this->mode === 'cli' && $this->taskEventTailing){
             $log = $this->getPathInfo('event')[1];
 
             if($log && is_file($log)){
@@ -2442,7 +2448,9 @@ abstract class Queue
 
         return json_encode(
             $arguments,
-            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_BIGINT_AS_STRING
+            JSON_UNESCAPED_UNICODE 
+                | JSON_UNESCAPED_SLASHES 
+                | JSON_BIGINT_AS_STRING
         ) ?: $default;
     }
 

@@ -16,6 +16,9 @@ use Luminova\Exceptions\RuntimeException;
 use Luminova\Interface\ServicesInterface;
 use function Luminova\Funcs\get_class_name;
 
+/**
+ * @deprecated Will be removed.
+ */
 abstract class Services implements ServicesInterface, LazyObjectInterface
 {
     /**
@@ -39,11 +42,11 @@ abstract class Services implements ServicesInterface, LazyObjectInterface
      * @throws RuntimeException If the service is already queued or if the `arguments` parameter is not a list.
      * 
      * @example - Usage examples:
-     *     - self::newService(Configuration::class) // access via service('Configuration')
-     *     - self::newService('\Luminova\Config\Configuration') // access via service('Configuration')
-     *     - self::newService(Configuration::class, 'config') // access via service('config')
-     *     - Services::Configuration() // shorthand method to access the service
-     *     - Services::config() // access via the alias 'config'
+     *     - self::newService(Cookie::class) // access via service('Cookie')
+     *     - self::newService('\App\Config\Configuration') // access via service('Configuration')
+     *     - self::newService(Cookie::class, 'cookie') // access via service('cookie')
+     *     - Services::Cookie() // shorthand method to access the service
+     *     - Services::cookie() // access via the alias 'config'
      */
     protected static final function newService(
         string $class, 

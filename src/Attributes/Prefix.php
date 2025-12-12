@@ -72,7 +72,7 @@ final class Prefix
      * fn(
      *      int $status, 
      *      Luminova\Routing\Segments $segments, 
-     *      Luminova\Foundation\Core\Application $app
+     *      Luminova\Foundation\Core\AbstractApplication $app
      * ):int
      * ```
      *
@@ -81,12 +81,12 @@ final class Prefix
      * ```php
      * namespace App\Controllers\Http;
      * 
-     * use Luminova\Base\Controller;
      * use Luminova\Attributes\Prefix;
      * use App\Errors\Controllers\AppError;
+     * use Luminova\Base\Http\AbstractController;
      *
      * #[Prefix(pattern: '/api/(:base)', onError: [AppError::class, 'onTrigger'])]
-     * class RestController extends Controller {
+     * class RestController extends AbstractController {
      *      // Controller implementation
      * }
      * ```
@@ -96,11 +96,11 @@ final class Prefix
      * ```php
      * namespace App\Controllers\Http;
      * 
-     * use Luminova\Base\Controller;
+     * use Luminova\Base\Http\AbstractController;
      * use Luminova\Attributes\Prefix;
      *
      * #[Prefix('/', exclude: ['api', 'blog', 'admin'])]
-     * class MainController extends Controller {
+     * class MainController extends AbstractController {
      *      // Controller implementation
      * }
      * ```

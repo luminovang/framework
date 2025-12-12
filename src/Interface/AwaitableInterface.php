@@ -13,7 +13,7 @@ namespace Luminova\Interface;
 
 use Luminova\Exceptions\RuntimeException;
 
-interface Awaitable
+interface AwaitableInterface
 {
     /**
      * Create a Future for an existing asynchronous task.

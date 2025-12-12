@@ -26,16 +26,16 @@ use Luminova\Http\Header;
 use Luminova\Utility\Mime;
 use Luminova\Logger\Logger;
 use Luminova\Routing\Router;
-use Luminova\Http\HttpStatus;
 use Luminova\Debugger\Tracer;
 use Luminova\Promise\Promise;
 use Luminova\Cache\ViewCache;
 use Luminova\Template\Response;
 use Luminova\Template\Minifier;
-use Luminova\Foundation\Core\Application;
+use Luminova\Foundation\Error\Error;
 use Luminova\Components\Object\LazyObject;
 use \App\Config\Template as TemplateConfig;
 use function Luminova\Funcs\get_class_name;
+use Luminova\Foundation\Core\AbstractApplication;
 use Luminova\Template\Engines\{NoScope, Layout, Scope, Twig, Smarty, Proxy};
 use Luminova\Interface\{LazyObjectInterface, ExceptionInterface, PromiseInterface}; 
 use Luminova\Exceptions\{
@@ -52,8 +52,8 @@ use Luminova\Exceptions\{
  * Template view helper. 
  * 
  * @category View
- * @property-read Application|null $app
- * @property-read \Luminova\Template\Engines\Scope<\Luminova\Template\View,Application> $self
+ * @property-read AbstractApplication|null $app
+ * @property-read \Luminova\Template\Engines\Scope<\Luminova\Template\View,AbstractApplication> $self
  * 
  * @property-read string $href Relative path from entry URI (When Prefixing Disabled).
  * @property-read string $asset Relative path from entry URI to asset directory (When Prefixing Disabled).
@@ -437,7 +437,7 @@ final class View implements LazyObjectInterface
      * 
      * Without circular reference to (view)
      * 
-     * @var Application<LazyObjectInterface> $app
+     * @var AbstractApplication<LazyObjectInterface> $app
      */
     public readonly LazyObjectInterface $app;
 
@@ -454,7 +454,7 @@ final class View implements LazyObjectInterface
      * This constructor sets up template configuration for view management, 
      * and loads environment-based options.
      * 
-     * @param Application<LazyObjectInterface>|null $app Optional application object. 
+     * @param AbstractApplication<LazyObjectInterface>|null $app Optional application object. 
      * @throws RuntimeException If `$app` is not null and not an instance of Application class.
      * 
      * > **Note:** 
@@ -462,7 +462,7 @@ final class View implements LazyObjectInterface
      * > the application instance via (`$this->app` or `$self->app`).
      */
     public function __construct(
-        Application|LazyObjectInterface|null $app = null
+        AbstractApplication|LazyObjectInterface|null $app = null
     )
     {
         self::$config ??= new TemplateConfig();
@@ -488,24 +488,24 @@ final class View implements LazyObjectInterface
     /**
      * Set application object for template view class.
      * 
-     * @param Application<LazyObjectInterface> $app The application object. 
+     * @param AbstractApplication<LazyObjectInterface> $app The application object. 
      * 
      * @return self Returns instance of view class.
      * @throws RuntimeException If `$app` is not null and not an instance of Application class.
      */
-    public function setApplication(Application&LazyObjectInterface $app): self 
+    public function setApplication(AbstractApplication&LazyObjectInterface $app): self 
     {
         if(isset($this->app)){
             return $this;
         }
 
         if (
-            !($app instanceof Application)
+            !($app instanceof AbstractApplication)
             && ($app instanceof LazyObject)
-            && !$app->isLazyInstanceof(Application::class)
+            && !$app->isLazyInstanceof(AbstractApplication::class)
         ) {
             throw new RuntimeException(sprintf(
-                'View expected an instance of T<Luminova\Foundation\Core\Application>, %s given.',
+                'View expected an instance of T<Luminova\Foundation\Core\AbstractApplication>, %s given.',
                 get_class($app)
             ));
         }
@@ -1113,16 +1113,17 @@ final class View implements LazyObjectInterface
      * @example - Usages:
      * 
      * ```php
-     * class Application extends \Luminova\Foundation\Core\Application
+     * class Controller extends \Luminova\Base\Http\AbstractController
      * {
      *      protected ?Session $session = null;
+     * 
      *      protected function onCreate(): void 
      *      {
      *          $this->session = new Session();
      *          $this->session->setStorage('users');
      *          $this->session->start();
      * 
-     *          $this->view->export($this->session, 'session');
+     *          $this->tpl->export($this->session, 'session');
      *      }
      * } 
      * ```
@@ -1505,7 +1506,9 @@ final class View implements LazyObjectInterface
         $template = trim($template, TRIM_DS);
 
         if($template === ''){
-            throw new InvalidArgumentException('Template name is required, cannot be an empty-string.');
+            throw new InvalidArgumentException(
+                'Template name is required, cannot be an empty-string.'
+            );
         }
 
         $ext = self::getTemplateEngine()[1];
@@ -1780,7 +1783,7 @@ final class View implements LazyObjectInterface
      */
     public final function redirect(string $uri, int $status = 302): never 
     {
-        Response::getInstance($status)
+        Response::create()
             ->setStatus($status)
             ->redirect($uri);
             
@@ -2248,7 +2251,7 @@ final class View implements LazyObjectInterface
                         ),
                         file: $e->getFile(),
                         line: $e->getLine(),
-                        previous: $e->getPrevious()
+                        previous: $e->getPrevious() ?? $e
                     );
                 }
             }
@@ -2361,7 +2364,7 @@ final class View implements LazyObjectInterface
             return $returned;
         };
 
-        if(self::$config->enableDefaultTemplateLayout){
+        if(self::$config->enablePhpTemplateLayout){
             $this->layout = new Layout(
                 $this->subfolder, 
                 $this->module,
@@ -2507,7 +2510,9 @@ final class View implements LazyObjectInterface
         $this->headers['X-System-Default-Headers'] = true;
 
         Runtime::cleanOutputBuffers('all');
-        $isNoContent = ($status === 204 || strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD');
+        
+        $isNoContent = $status === 204 
+            || strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD';
 
         if(!$returnable && (empty($contents) || $isNoContent)){
             Runtime::setOutputHandler(true);
@@ -2735,7 +2740,7 @@ final class View implements LazyObjectInterface
         if (!self::isEmpty($content)) {
             if (
                 $this->minification['minifiable'] 
-                && in_array($this->type, [self::HTML, self::XHTML], true)
+                && $this->type === self::HTML
             ) {
                 $minify = (new Minifier(preserveHtmlTags: $this->minification['preserve']))
                     ->codeBlockButtons($this->minification['buttons'] ?? [])
@@ -2887,28 +2892,30 @@ final class View implements LazyObjectInterface
         ?int $status = null
     ): void 
     {
-        if($e instanceof ExceptionInterface){
-            if($options === null){
-                throw $e;
-            }
-        
+        if(!empty($options)){
             self::__error($e, $options, $status);
             return;
         }
 
-        if($options === null){
-            throw new RuntimeException(
-                $e->getMessage(), 
-                $e->getCode(), 
-                $e->getPrevious()
-            );
+        if(!Runtime::isProduction()){
+            throw $e;
         }
 
-        RuntimeException::handleException(
+        if($e instanceof ExceptionInterface){
+            $e->handle();
+            return;
+        }
+
+        $previous = $e->getPrevious() ?? $e;
+
+        (new RuntimeException(
             $e->getMessage(), 
             $e->getCode(), 
-            $e->getPrevious()
-        );
+            $previous
+        ))
+        ->setFile($previous->getFile())
+        ->setLine($previous->getLine())
+        ->handle();
     }
 
     /**
@@ -2928,75 +2935,28 @@ final class View implements LazyObjectInterface
         ?int $status = null
     ): never 
     {
-        $e = function(
-            array $options, 
-            string $fullPath, 
-            bool $isViewNotFound,
-            ?int $status, 
-            Throwable $error
-        ): void 
-        {
-            if ($options !== []) {
-                extract($options, EXTR_PREFIX_SAME, '_');
-            }
-
+        try{
             $status ??= 500;
-            $title  ??= APP_NAME;
+
+            $isViewNotFound = ($error instanceof ViewNotFoundException);
             $status = $isViewNotFound ? 404 : (($status === 200) ? 500 : $status);
 
-            $message = $error->getMessage();
-            $description = "{$status} " . HttpStatus::phrase($status);
-
-            if(Runtime::isProduction()){
-                $message = $isViewNotFound 
-                    ? 'The template file you requested could not be found.' 
-                    : 'Something went wrong.';
-            }
-
-            Header::sendStatus($status);
-
-            /** 
-             * @global $message
-             * @global $description 
-             */
-            include $fullPath;
-        };
-
-        $display = Runtime::tryGetIniValue('display_errors');
-        $startup = Runtime::tryGetIniValue('display_startup_errors');
-
-        Runtime::trySetIniValue('display_errors', '0');
-        Runtime::trySetIniValue('display_startup_errors', '0');
-
-        Runtime::cleanOutputBuffers('all');
-        $isViewNotFound = ($error instanceof ViewNotFoundException);
-
-        try{
-            $fullPath = match(true){
-                $isViewNotFound => Boot::resolveErrorTemplate('view.error.php'),
+            $template = match(true){
+                $isViewNotFound => Boot::resolveErrorTemplate('view.error.php', 'system'),
                 Runtime::isProduction()      
                     => Boot::resolveErrorTemplate('xxx.php'),
                 default         => Boot::resolveErrorTemplate('errors.php')
             };
 
-            $e->bindTo(null, null)(
-                $options, 
-                $fullPath, 
-                $isViewNotFound, 
-                $status, 
-                $error
+            Error::render(
+                $template,
+                $error,
+                $status,
+                options: $options
             );
         } catch(Throwable $e){
             self::logError($e);
         } finally {
-            if($display !== false){
-                Runtime::trySetIniValue('display_errors', $display);
-            }
-
-            if($startup !== false){
-                Runtime::trySetIniValue('display_startup_errors', $startup);
-            }
-
             if(Runtime::isProduction()){
                 self::logError($error);
             }
@@ -3275,7 +3235,7 @@ final class View implements LazyObjectInterface
             ->setDirectory(Luminova::root(
                 '/writeable/caches/templates/'
             ))
-            ->setKey(Kernel::getCacheId())
+            ->setKey(Kernel::getRequestCacheId())
             ->setUri(Router::getUriPath());
     }
 }

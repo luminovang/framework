@@ -15,20 +15,21 @@ use \Exception;
 use Luminova\Http\File;
 use Luminova\Time\Time;
 use Luminova\Http\Downloader;
+use Luminova\Storage\Filesystem;
 use function Luminova\Funcs\configs;
 use Luminova\Exceptions\StorageException;
-use Luminova\Storage\Filesystem as FS;
 use Luminova\Storage\Adapters\Adapters;
-use \League\Flysystem\{Filesystem, FileAttributes, DirectoryAttributes};
+use \League\Flysystem\Filesystem as FlySystem;
+use \League\Flysystem\{FileAttributes, DirectoryAttributes};
 
 class Storage extends Adapters
 {
     /**
      * The filesystem instance.
      * 
-     * @var Filesystem|null $filesystem
+     * @var FlySystem|null $filesystem
      */
-    private ?Filesystem $filesystem = null;
+    private ?FlySystem $filesystem = null;
 
     /**
      * The configurations for different storage contexts.
@@ -89,9 +90,9 @@ class Storage extends Adapters
         $this->adapter = strtolower($adapter);
         $this->config = self::getConfigs($this->adapter);
 
-        if(!$this->filesystem instanceof Filesystem){
+        if(!$this->filesystem instanceof FlySystem){
             parent::isInstalled($this->adapter);
-            $this->filesystem = new Filesystem(
+            $this->filesystem = new FlySystem(
                 parent::getAdapter($this->adapter, $this->config),
                 $this->config['urls'] ?? []
             );
@@ -245,7 +246,7 @@ class Storage extends Adapters
             . '/' 
             . ltrim($link, TRIM_DS);
 
-        return FS::symbolic($target, $link);
+        return Filesystem::symbolic($target, $link);
     }
 
     /**
@@ -728,7 +729,10 @@ class Storage extends Adapters
                 return;
             }
 
-            $this->filesystem->createDirectory($path, self::$configs['default']);
+            $this->filesystem->createDirectory(
+                $path, 
+                self::$configs[self::DEFAULT]
+            );
         } catch (Exception $e) {
             StorageException::handleException(
                 $e->getMessage(), 
@@ -750,7 +754,7 @@ class Storage extends Adapters
     {
         try {
             $source = $this->getDisk($source);
-            $this->filesystem->move($source, $destination, self::$configs['default']);
+            $this->filesystem->move($source, $destination, self::$configs[self::DEFAULT]);
         } catch (Exception $e) {
             StorageException::handleException(
                 $e->getMessage(), 
@@ -772,7 +776,11 @@ class Storage extends Adapters
     {
         try {
             $source = $this->getDisk($source);
-            $this->filesystem->copy($source, $destination, self::$configs['default']);
+            $this->filesystem->copy(
+                $source, 
+                $destination, 
+                self::$configs[self::DEFAULT]
+            );
         } catch (Exception $e) {
             StorageException::handleException(
                 $e->getMessage(), 

@@ -142,7 +142,7 @@ final class Prefix
      * When the prefix is {@see self::CLI} and `$isCommand` is not explicitly
      * enabled, its command status is determined from the current runtime.
      * 
-     * @template T of \Luminova\Foundation\Core\Application
+     * @template T of \Luminova\Foundation\Core\AbstractApplication
      *
      * @param string $prefix The request URI prefix, such as `web`, `api`, `admin` etc...
      * @param (Closure(int $status, Segments $segments, T $app):int)|array{0:class-string<ErrorControllerInterface>,1:string}|null $onError
@@ -182,7 +182,7 @@ final class Prefix
      * When the prefix is {@see self::CLI} and `$isCommand` is not explicitly
      * enabled, its command status is determined from the current runtime.
      * 
-     * @template T of \Luminova\Foundation\Core\Application
+     * @template T of \Luminova\Foundation\Core\AbstractApplication
      *
      * @param string $prefix The request URI prefix, such as `web`, `api`, `admin` etc...
      * @param (Closure(int $status, Segments $segments, T $app):int)|array{0:class-string<ErrorControllerInterface>,1:string}|null $onError

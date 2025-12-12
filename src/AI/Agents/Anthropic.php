@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace Luminova\AI\Agents;
 
 use \App\Config\AI;
-use Luminova\Base\AIAgent;
+use Luminova\Base\AbstractAiAgent;
 use Luminova\Exceptions\JsonException;
 use Luminova\Exceptions\{AIAgentException, RuntimeException};
 
@@ -21,7 +21,7 @@ use Luminova\Exceptions\{AIAgentException, RuntimeException};
  *
  * @link https://luminova.ng/docs/0.0.80/ai-agent/anthropic
  */
-class Anthropic extends AIAgent
+class Anthropic extends AbstractAiAgent
 {
     /**
      * {@inheritDoc}
@@ -56,8 +56,9 @@ class Anthropic extends AIAgent
      * Create a new Anthropic AI agent instance.
      *
      * @param string|null $baseUrl API base URL (default: hhttps://api.anthropic.com/v1/).
-     * @param string $apiKey Anthropic secret API key (`sk-ant-…`).
-     * @param string $version API version header value (default: `2023-06-01` current stable).
+     * @param string|null $apiKey Anthropic secret API key (`sk-ant-…`).
+     * @param string|null $headerVersion API version identifier sent through 
+     *                    `anthropic-version` header (e.g, `2023-06-01` current stable).
      * @param string|null $betaFeatures Optional comma-separated beta feature flags sent 
      *                    via `anthropic-beta` header (e.g, `'interleaved-thinking-2025-05-14'`).
      * 
@@ -81,16 +82,18 @@ class Anthropic extends AIAgent
     public function __construct(
         ?string $baseUrl = null,
         ?string $apiKey = null,
-        ?string $version = null,
+        ?string $headerVersion = null,
         ?string $betaFeatures = null
     ) 
     {
-        $this->options['max_tokens'] = 1024;
+        $this->options['max_tokens'] ??= 1024;
         $this->betaFeatures = $betaFeatures;
+
+        $headerVersion ??= (self::getConfig()->headerVersion ?: '2023-06-01');
 
         $headers = [
             'x-api-key'         => $apiKey,
-            'anthropic-version' => $version ?? '2023-06-01',
+            'anthropic-version' => $headerVersion,
             'Content-Type'      => 'application/json',
         ];
 
@@ -98,7 +101,7 @@ class Anthropic extends AIAgent
             $headers['anthropic-beta'] = $betaFeatures;
         }
 
-        $baseUrl ??= 'https://api.anthropic.com/v1/';
+        $baseUrl ??= 'https://api.anthropic.com/' . (self::getConfig()->version ?: 'v1') . '/';
 
         parent::__construct(
             $baseUrl, 
@@ -116,7 +119,7 @@ class Anthropic extends AIAgent
         return [
             $config->baseUrl,
             $config->apiKey,
-            $config->version,
+            $config->headerVersion,
             $config->betaFeatures,
         ];
     }

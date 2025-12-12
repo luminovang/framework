@@ -26,14 +26,14 @@ use function Luminova\Funcs\http_status_header;
 use Luminova\Exceptions\Http\ResponseException;
 use Luminova\Interface\ContentResponseInterface;
 
-class Response implements ContentResponseInterface
+final class Response implements ContentResponseInterface
 {
     /**
      * Response result.
      * 
      * @var array<string,mixed> $result
      */
-    private ?array $result = null;
+    private array $result = [];
 
     /**
      * Mark response as failed.
@@ -54,7 +54,7 @@ class Response implements ContentResponseInterface
      * 
      * When null, uses `env(output.minify.codeblock.buttons)`.
      *
-     * @var array|null
+     * @var array|null $codeblockButtons
      */
     private ?array $codeblockButtons = null;
 
@@ -90,16 +90,8 @@ class Response implements ContentResponseInterface
         private ?array $preserveTags = null
     )
     {
-        if($this->minify){
-            $this->preserveTags ??= (array) Env::get('output.minify.preserve.tags', [
-                'TEXTAREA', 'CODE'
-            ]);
-
-            $this->codeblockButtons ??= (array) Env::get('output.minify.codeblock.buttons', []);
-        }
-
         if($content !== null){
-            $this->content($content);
+            $this->setContent($content);
         }
     }
 
@@ -115,8 +107,8 @@ class Response implements ContentResponseInterface
         ?array $preserveTags = null
     ): self 
     {
-        if (!static::$instance instanceof ContentResponseInterface) {
-            static::$instance = new static(
+        if (!self::$instance instanceof ContentResponseInterface) {
+            self::$instance = new self(
                 $content,
                 $status,
                 $headers,
@@ -126,7 +118,23 @@ class Response implements ContentResponseInterface
             );
         }
 
-        return static::$instance;
+        return self::$instance;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public static function create(bool $shared = true): self 
+    {
+        if(!$shared){
+            return new self();
+        }
+
+        if(!self::$instance instanceof ContentResponseInterface){
+            self::$instance = new self();
+        }
+
+        return self::$instance;
     }
 
     /**
@@ -139,7 +147,7 @@ class Response implements ContentResponseInterface
      */
     public static function __callStatic(string $method, array $arguments): mixed 
     {
-        $instance = new static();
+        $instance = new self();
 
         if(method_exists($instance, $method)){
             return $instance->{$method}(...$arguments);
@@ -149,7 +157,7 @@ class Response implements ContentResponseInterface
         throw new ClassException(sprintf(
             'Method: %s does not exist in: %s',
             $method,
-            static::class
+            self::class
         ));
     }
 
@@ -166,7 +174,7 @@ class Response implements ContentResponseInterface
     /**
      * {@inheritdoc}
      */
-    public function compress(bool $compress = true): self 
+    public function enableCompression(bool $compress = true): self 
     {
         $this->compress = $compress;
 
@@ -176,7 +184,7 @@ class Response implements ContentResponseInterface
     /**
      * {@inheritdoc}
      */
-    public function minify(
+    public function enableHtmlMinifier(
         bool $minify = true, 
         ?array $preserveTags = null,
         ?array $codeBlockButtons = null
@@ -195,7 +203,7 @@ class Response implements ContentResponseInterface
     /**
      * {@inheritdoc}
      */
-    public function header(string $key, mixed $value): self 
+    public function setHeader(string $key, mixed $value): self 
     {
         $this->headers[$key] = $value;
 
@@ -205,7 +213,7 @@ class Response implements ContentResponseInterface
     /**
      * {@inheritdoc}
      */
-    public function headers(array $headers): self 
+    public function setHeaders(array $headers): self 
     {
         $this->headers = $headers;
 
@@ -220,8 +228,11 @@ class Response implements ContentResponseInterface
         Runtime::cleanOutputBuffers('all');
         Runtime::setOutputHandler(true, false);
 
-        Header::send(array_replace(
-            Header::getDefault(), $this->headers), 
+        Header::send(
+            array_replace(
+                Header::getDefault(null), 
+                $this->headers
+            ), 
             status: $this->status,
             enforceCors: $validate
         );
@@ -264,23 +275,9 @@ class Response implements ContentResponseInterface
     /**
      * {@inheritdoc}
      */
-    public function getResult(): ?array
+    public function getResult(): array
     {
         return $this->result;
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function getProtocolVersion(): float
-    {
-        $protocol = $_SERVER['SERVER_PROTOCOL'] ?? null;
-
-        if ($protocol && preg_match('/^HTTP\/(\d+\.\d+)$/', $protocol, $matches)) {
-            return (float) $matches[1];
-        }
-
-        return 1.0;
     }
 
     /**
@@ -294,13 +291,25 @@ class Response implements ContentResponseInterface
     /**
      * {@inheritdoc}
      */
-    public function clearRedirects(): bool
+    public function clearRedirects(): void
     {
-        if(isset($this->headers['Location'])) {
-            unset($this->headers['Location']);
-            return true;
+        if(!$this->hasRedirects()) {
+            return;
         }
-        return false;
+
+        unset(
+            $this->headers['Location'], 
+            $this->headers['Refresh']
+        );
+
+        if(!isset($this->result['headers'])){
+            return;
+        }
+
+        unset(
+            $this->result['headers']['Location'], 
+            $this->result['headers']['Refresh']
+        );
     }
     
     /**
@@ -308,13 +317,14 @@ class Response implements ContentResponseInterface
      */
     public function hasRedirects(): bool
     {
-        return isset($this->headers['Location']);
+        return isset($this->headers['Location']) 
+            || isset($this->headers['Refresh']);
     }
 
     /**
      * {@inheritdoc}
      */
-    public function failed(bool $failed = true): self 
+    public function asFailed(bool $failed = true): self 
     {
         $this->isFailed = $failed;
         return $this;
@@ -323,29 +333,33 @@ class Response implements ContentResponseInterface
     /**
      * {@inheritdoc}
      */
-    public function content(string|array|object $content, array $headers = []): self
+    public function isFailed(): bool 
+    {
+        return $this->isFailed;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function setContent(string|array|object $content): self
     {
         if(!is_string($content)){
             $content = self::toJson($content);
 
-            if(empty($headers['Content-Type'])){
-                $headers['Content-Type'] = 'application/json';
+            if(empty($this->headers['Content-Type'])){
+                $this->headers['Content-Type'] = 'application/json';
             }
         }
 
-        [$headers, $contents] = $this->process($content, $headers);
-
-        $isNoContent = $contents === '' 
-            || $this->status === 204 
-            || $this->status === 304;
+        [$headers, $contents] = $this->process($content);
 
         $this->result = [
             'exit'     => $this->isFailed 
                 ? STATUS_ERROR 
-                : ($isNoContent ? STATUS_SILENCE : STATUS_SUCCESS),
+                : STATUS_SUCCESS,
             'status'   => $this->status,
             'headers'  => Header::parse($headers, false),
-            'contents' => $isNoContent ? '' : $contents
+            'contents' => $contents,
         ];
 
         return $this;
@@ -356,40 +370,22 @@ class Response implements ContentResponseInterface
      */
     public function output(bool $ifHeaderNotSent = true): int 
     {
-        if($this->result === null || $this->result === []){
+        if($this->result === []){
             return STATUS_ERROR;
-        }
-
-        $status = $this->status;
-        $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
-        $isNoContent = $method === 'HEAD';
-
-        if (
-            !$isNoContent && 
-            $this->result['contents'] === '' && 
-            $this->status !== 204 && 
-            $this->status !== 304
-        ) {
-            $isNoContent = true;
-            $status = 204;
-        }
-
-        if($isNoContent){
-            unset(
-                $this->result['headers']['Content-Type'], 
-                $this->result['headers']['Content-Length']
-            );
         }
 
         Runtime::cleanOutputBuffers('all');
         Runtime::setOutputHandler(true);
-        Header::send($this->result['headers'], $ifHeaderNotSent, false, $status);
+        Header::send(
+            $this->result['headers'], 
+            $ifHeaderNotSent, 
+            false,  
+            $this->status
+        );
 
-        if($isNoContent){
-            return (int) $this->result['exit'];
+        if($this->result['contents'] !== ''){
+            echo $this->result['contents'];
         }
-         
-        echo $this->result['contents'];
 
         return (int) $this->result['exit'];
     }
@@ -399,21 +395,10 @@ class Response implements ContentResponseInterface
      */
     public function render(string $content, array $headers = []): int
     {
-        [$headers, $contents] = $this->process($content, $headers);
+        $this->headers += $headers;
 
-        Runtime::cleanOutputBuffers('all');
-        Runtime::setOutputHandler(true);
-        Header::send($headers, status: $this->status);
-
-        if(
-            $contents !== '' 
-            && $this->status !== 204 
-            && $this->status !== 304
-        ){
-            echo $contents;
-        }
-
-        return $this->isFailed ? STATUS_ERROR : STATUS_SILENCE;
+        return $this->setContent($content)
+            ->output();
     }
 
     /**
@@ -519,20 +504,24 @@ class Response implements ContentResponseInterface
     /**
      * {@inheritdoc}
      */
-    public function redirect(string $uri, ?string $method = null): never
+    public function redirect(string $uri, bool $useRefresh = false): never
     {
         if ($this->status < 300 || $this->status > 308) {
             $this->status = 0;
         }
 
-        if ($method === null && str_contains($_SERVER['SERVER_SOFTWARE'] ?? '', 'Microsoft-IIS')) {
-            $method = 'refresh';
-        } elseif ($method !== 'refresh' && $this->status === 0) {
-            $httpMethod = $_SERVER['REQUEST_METHOD'] ?? null;
-            $protocol = $_SERVER['SERVER_PROTOCOL'] ?? null;
+        if (
+            !$useRefresh
+            && str_contains($_SERVER['SERVER_SOFTWARE'] ?? '', 'Microsoft-IIS')
+        ) {
+            $useRefresh = true;
+        } 
+        
+        if (!$useRefresh && $this->status === 0) {
+            $method = $_SERVER['REQUEST_METHOD'] ?? null;
 
-            if ($protocol && $httpMethod && $this->getProtocolVersion() >= 1.1) {
-                $this->status = match ($httpMethod) {
+            if ($method !== null && self::getProtocolVersion() >= 1.1) {
+                $this->status = match (strtoupper($method)) {
                     'GET'    => 302,
                     'PUT',                  
                     'POST', 
@@ -544,73 +533,32 @@ class Response implements ContentResponseInterface
 
         $this->status = $this->status ?: 302;
 
-        if ($method === 'refresh') {
-            $this->header('Refresh', "0;url={$uri}")->send();
+        if ($useRefresh) {
+            $this->setHeader('Refresh', "0;url={$uri}")->send();
         } else {
-            $this->header('Location', $uri)->send();
+            $this->setHeader('Location', $uri)->send();
         }
 
         exit(STATUS_SUCCESS);
     }
 
     /**
-     * Detect the appropriate `Content-Type` header based on the provided content body.
+     * Get the HTTP protocol version being used (e.g., `1.0`, `1.1`).
      *
-     * This method attempts to infer the MIME type of a response body using basic heuristics.
-     * It's especially useful when no explicit content type is provided and you want a best-guess detection.
-     *
-     * @param mixed $body The content to inspect and classify.
-     *
-     * @return string Return the detected MIME type (e.g. `application/json`, `text/html`, `text/css`, etc).
-     * @internal
+     * @return float Return the HTTP protocol version.
      */
-    protected static function detectContentType(mixed $body): string
+    private static function getProtocolVersion(): float
     {
-        if (is_array($body) || is_object($body)) {
-            return 'application/json';
-        }
+        $protocol = $_SERVER['SERVER_PROTOCOL'] ?? null;
 
-        if (!is_string($body)) {
-            return 'application/octet-stream';
-        }
-
-        $trimmed = trim($body);
-
-        if ($trimmed === '') {
-            return 'text/plain';
-        }
-
-        if (preg_match(
-            '/\b(?:function\s*\w+|const\s+\w+\s*=|let\s+\w+\s*=|var\s+\w+\s*=|=>|import\s+|export\s+)/', 
-            $trimmed
-        )
-        ) {
-            return 'application/javascript';
-        }
-
-        return Mime::guess($trimmed) ?: 'text/plain';
-    }
-
-    /**
-     * Get content length based on header charset or application charset.
-     * 
-     * @param string $content The content to calculate.
-     * @param string $contentType Header content type.
-     * 
-     * @return int Return calculated content length.
-     * @deprecated
-     */
-    protected function calculateContentLength(string $content, string $contentType): int 
-    {
-        $charset = null;
         if (
-            str_contains($contentType, 'charset=') &&
-            preg_match('/charset\s*=\s*["\']?([\w\-]+)["\']?/i', $contentType, $matches)
+            $protocol !== null 
+            && preg_match('/^HTTP\/(\d+\.\d+)$/', $protocol, $matches)
         ) {
-            $charset = $matches[1];
+            return (float) $matches[1];
         }
 
-        return \Luminova\Funcs\string_length($content, $charset);
+        return 1.1;
     }
 
     /**
@@ -651,60 +599,74 @@ class Response implements ContentResponseInterface
      * and setting required defaults like Content-Type and Content-Length.
      *
      * @param string $content Response body content.
-     * @param array<string,mixed> $headers Additional headers to merge with defaults.
      * 
      * @return array{0:array<string,mixed>,1:string} [processed headers, processed content]
      * @throws ResponseException If processing fails.
      */
-    private function process(string $content, array $headers = []): array
+    private function process(string $content): array
     {
         $length = 0;
-        $headers = ($headers === []) 
-            ? $this->headers : 
-            array_merge($this->headers, $headers);
-
-        if(empty($headers['Content-Type'])){
-            $headers['Content-Type'] = self::detectContentType($content);
+  
+        if(empty($this->headers['Content-Type'])){
+            $this->headers['Content-Type'] = Mime::guess($content) ?: 'text/plain';
         }
        
         try{
-            if(
-                $content !== '' 
-                && $this->minify 
-                && str_contains($headers['Content-Type'], 'text/html')
-            ){
-                $minifier = (new Minifier(preserveHtmlTags: $this->preserveTags))
-                    ->codeBlockButtons($this->codeblockButtons ?? [])
-                    ->minify($content, $headers['Content-Type']);
+            $isNoContent = (
+                $content === '' 
+                || $this->status === 204 
+                || $this->status === 304
+            );
 
-                $content = $minifier->getContent();
-                $length = $minifier->getLength();
-            }
+            if($isNoContent){
+                $content = '';
+                $this->status = ($this->status !== 304) ? 204 : $this->status;
+                
+                unset(
+                    $this->headers['Content-Type'], 
+                    $this->headers['Content-Length']
+                );
+            } else {
+                if(
+                    $this->minify
+                    && str_contains($this->headers['Content-Type'] ?? '', 'text/html')
+                ){
+                    $this->preserveTags ??= (array) Env::get('output.minify.preserve.tags', [
+                        'TEXTAREA', 'CODE'
+                    ]);
 
-            if($content !== '' && $this->compress){
-                [$encoding, $content, $length] = Encoder::compressResponse($content);
+                    $this->codeblockButtons ??= (array) Env::get(
+                        'output.minify.codeblock.buttons', 
+                        []
+                    );
 
-                if($encoding !== null){
-                    $headers['Content-Encoding'] = $encoding;
+                    $minifier = (new Minifier(preserveHtmlTags: $this->preserveTags))
+                        ->codeBlockButtons($this->codeblockButtons)
+                        ->minify($content, 'html');
+
+                    $content = $minifier->getContent();
+                    $length = $minifier->getLength();
                 }
+
+                if($this->compress){
+                    [$encoding, $content, $length] = Encoder::compressResponse($content);
+
+                    if($encoding !== null){
+                        $this->headers['Content-Encoding'] = $encoding;
+                    }
+                }
+
+                if($length <= 0){
+                    $length = strlen($content);
+                }
+
+                $this->headers['Content-Length'] = $length;
             }
 
-            if($length === 0 && $content !== ''){
-                $length = strlen($content);
-            }
-
-            if($content === ''){
-                $this->status = 204;
-            }
-
-            $headers['X-System-Default-Headers'] = true;
-            $headers['Content-Length'] = $length;
-
-            if($content === '' || $this->status === 204 || $this->status === 304){
-                unset($headers['Content-Type'], $headers['Content-Length']);
-
-                return [$headers, ''];
-            }
+            $headers = array_merge(
+                $this->headers, 
+                ['X-System-Default-Headers' => true]
+            );
 
             return [$headers, $content];
         }catch(Throwable $e){

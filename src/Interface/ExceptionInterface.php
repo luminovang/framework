@@ -113,6 +113,7 @@ interface ExceptionInterface
      * Triggered automatically when the object is cast to string (echo/print).
      *
      * @return string Full native exception string representation.
+     * 
      * @see self::toString() for controlled message output.
      */
     public function __toString(): string;
@@ -127,10 +128,32 @@ interface ExceptionInterface
      * `Class: message in file.php:line N (code: N)`
      *
      * @return string Compact exception summary string.
+     * 
      * > **Note:**
      * > This method is not triggered when exception is cast as string {@see self::__toString()}
      */
     public function toString(): string;
+
+    /**
+     * Converts the exception into a standardized array representation.
+     *
+     * Includes the exception code, descriptive title, class name, message,
+     * source location, previous exception details, and stack trace.
+     * 
+     * @param bool $sanitize Whether to sanitize exception messages and file paths.
+     *
+     * @return array{
+     *     code: string|int,
+     *     title: string,
+     *     class: class-string,
+     *     message: string,
+     *     file: string,
+     *     line: int,
+     *     previous: array,
+     *     trace: array
+     * } Returns the formatted exception details.
+     */
+    public function toArray(bool $sanitize = false): array;
 
     /**
      * Logs the current exception through the configured logging pipeline.

@@ -15,7 +15,7 @@ use Luminova\Time\Time;
 use \App\Config\Cookie as CookieConfig;
 use Luminova\Interface\LazyObjectInterface;
 
-abstract class Cookie implements LazyObjectInterface
+abstract class AbstractCookie implements LazyObjectInterface
 {
     /**
      * Cookies will be sent in all contexts, i.e., in responses to both
@@ -191,9 +191,16 @@ abstract class Cookie implements LazyObjectInterface
             ];
         }
 
-        $options['expires'] = Time::toTimestamp($options['expires']);
+        $expires = $options['expires'] ?? 0;
+
+        $options['expires'] = is_numeric($expires) 
+            ? (int) $expires 
+            : Time::toTimestamp($expires);
         
-        return array_merge($default ?? self::DEFAULT_OPTIONS, $options);
+        return array_merge(
+            $default ?? self::DEFAULT_OPTIONS, 
+            $options
+        );
     }
 
     /**

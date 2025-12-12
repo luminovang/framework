@@ -13,7 +13,6 @@ namespace Luminova\AI;
 
 use \Throwable;
 use \App\Config\AI;
-use Luminova\AI\Model;
 use Luminova\Interface\AIAgentInterface;
 use Luminova\AI\Agents\{OpenAI, Ollama, Anthropic};
 use Luminova\Exceptions\{LuminovaException, AIAgentException, RuntimeException, InvalidArgumentException};
@@ -31,9 +30,9 @@ use Luminova\Exceptions\{LuminovaException, AIAgentException, RuntimeException, 
  * @mixin \Luminova\AI\Agents\Anthropic
  * @mixin \Luminova\Interface\AIAgentInterface
  *
- * @method static Ollama<\Luminova\Base\AIAgent> Ollama(?string $baseUrl = null, ?string $apiKey = null)
- * @method static OpenAI<\Luminova\Base\AIAgent> OpenAI(?string $baseUrl = null, ?string $apiKey = null, ?string $organization = null, ?string $project = null)
- * @method static Anthropic<\Luminova\Base\AIAgent> Anthropic(?string $baseUrl = null, ?string $apiKey = null, ?string $version = null, ?string $betaFeatures = null)
+ * @method static Ollama<\Luminova\Base\AbstractAiAgent> Ollama(?string $baseUrl = null, ?string $apiKey = null)
+ * @method static OpenAI<\Luminova\Base\AbstractAiAgent> OpenAI(?string $baseUrl = null, ?string $apiKey = null, ?string $organization = null, ?string $project = null)
+ * @method static Anthropic<\Luminova\Base\AbstractAiAgent> Anthropic(?string $baseUrl = null, ?string $apiKey = null, ?string $version = null, ?string $betaFeatures = null)
  * 
  * @link https://luminova.ng/docs/0.0.80/ai-agent/manager
  */
@@ -170,7 +169,7 @@ final class Agent
     /**
      * Set the default model for all subsequent AI requests.
      *
-     * @param \BackedEnum|Model<\BackedEnum>|string $model AI model string name or enum model 
+     * @param \BackedEnum|\Luminova\AI\Model<\BackedEnum>|string $model AI model string name or enum model 
      *          (e.g, `Model::GPT_4_1_MINI` or `gpt-4.1-mini`).
      * 
      * @return self Return instance of AI class.

@@ -16,9 +16,9 @@ use Luminova\Exceptions\ErrorCode;
 use \Psr\Http\Message\UriInterface;
 use Luminova\Exceptions\RuntimeException;
 use Luminova\Exceptions\InvalidArgumentException;
-use Luminova\Interface\{Arrayable, LazyObjectInterface};
+use Luminova\Interface\{ArrayableInterface, LazyObjectInterface};
 
-class Uri implements UriInterface, LazyObjectInterface, Stringable, Arrayable
+class Uri implements UriInterface, LazyObjectInterface, Stringable, ArrayableInterface
 {
     /**
      * Constructs a new Uri instance with optional components.

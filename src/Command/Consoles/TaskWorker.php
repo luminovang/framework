@@ -14,19 +14,19 @@ namespace Luminova\Command\Consoles;
 use \Throwable;
 use Luminova\Luminova;
 use Luminova\Config\Env;
-use Luminova\Base\Queue;
-use Luminova\Base\Console;
 use Luminova\Logger\Logger;
 use Luminova\Logger\LogLevel;
 use Luminova\Command\FileTail;
 use Luminova\Command\Terminal;
+use Luminova\Storage\Filesystem;
 use Luminova\Command\Utils\Text;
 use Luminova\Command\Utils\Color;
-use Luminova\Storage\Filesystem;
-use Luminova\Exceptions\RuntimeException;
+use Luminova\Base\AbstractTaskQueue;
 use function Luminova\Funcs\make_dir;
+use Luminova\Base\Cli\AbstractConsole;
+use Luminova\Exceptions\RuntimeException;
 
-class TaskWorker extends Console 
+class TaskWorker extends AbstractConsole 
 {
     /**
      * {@inheritdoc}
@@ -41,9 +41,9 @@ class TaskWorker extends Console
     /**
      * Task object.
      *
-     * @var Queue|null $task
+     * @var AbstractTaskQueue|null $task
      */
-    private ?Queue $task = null;
+    private ?AbstractTaskQueue $task = null;
 
     /**
      * {@inheritdoc}
@@ -104,7 +104,7 @@ class TaskWorker extends Console
 
             $this->task ??= $this->getTaskInstance();
 
-            if($this->task instanceof Queue){
+            if($this->task instanceof AbstractTaskQueue){
                 try{
                     if(!$this->task->isInitialized()){
                         echo sprintf(
@@ -151,9 +151,9 @@ class TaskWorker extends Console
      *
      * @param bool $isRunner Whether the caller is the background runner.
      *
-     * @return Queue|null The task queue instance, or null if it cannot be created.
+     * @return AbstractTaskQueue|null The task queue instance, or null if it cannot be created.
      */
-    private function getTaskInstance(bool $isRunner = false): ?Queue
+    private function getTaskInstance(bool $isRunner = false): ?AbstractTaskQueue
     {
         $error = static function (string $message) use ($isRunner): null {
             if ($isRunner) {
@@ -188,11 +188,11 @@ class TaskWorker extends Console
          */
         $task = new $class();
 
-        if (!$task instanceof Queue) {
+        if (!$task instanceof AbstractTaskQueue) {
             return $error(sprintf(
                 'Class [%s] must extend %s to manage tasks.',
                 $class,
-                Queue::class
+                AbstractTaskQueue::class
             ));
         }
 
@@ -212,7 +212,7 @@ class TaskWorker extends Console
     {
         $this->task = $this->getTaskInstance();
 
-        if(!$this->task instanceof Queue){
+        if(!$this->task instanceof AbstractTaskQueue){
             return STATUS_ERROR;
         }
 
@@ -253,7 +253,7 @@ class TaskWorker extends Console
     {
         $this->task = $this->getTaskInstance();
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             return STATUS_ERROR;
         }
 
@@ -295,6 +295,13 @@ class TaskWorker extends Console
                 } elseif (is_array($rawArgs)) {
                     $arguments = $rawArgs;
                 }
+            }
+
+            if($arguments !== [] && !is_array($arguments)){
+                Terminal::error(
+                    "Invalid JSON argument --args. Expected a valid json task structure"
+                );
+                return STATUS_ERROR;
             }
 
             $result = $this->task->enqueue(
@@ -339,13 +346,13 @@ class TaskWorker extends Console
     {
         $this->task = $this->getTaskInstance();
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             return STATUS_ERROR;
         }
 
         $offset = (int) $this->input->getAnyOption('offset', 'o', 0);
         $limit  = $this->input->getAnyOption('limit', 'l', null);
-        $status = $this->input->getAnyOption('status', 's', Queue::ALL);
+        $status = $this->input->getAnyOption('status', 's', AbstractTaskQueue::ALL);
 
         $result = $this->task->list(
             $status, 
@@ -360,7 +367,6 @@ class TaskWorker extends Console
             return STATUS_ERROR;
         }
 
-        $header = ['#', 'Handler', 'Status', 'Try', 'Prio', 'Freq', 'Created', 'Updated'];
         $rows = [];
 
         foreach ($result['tasks'] as $item) {
@@ -390,7 +396,7 @@ class TaskWorker extends Console
         Terminal::writeln(Color::fgCyan('Class') . ': ' . $this->task::class, 'green');
         Terminal::writeln("Total tasks: ({$result['count']} of {$result['total']})");
         Terminal::write(
-            Terminal::table($header, $rows, null, 'yellow')
+            Terminal::table($rows, headerColor: 'yellow')
         );
 
         return STATUS_SUCCESS;
@@ -421,7 +427,7 @@ class TaskWorker extends Console
 
         $this->task = $this->getTaskInstance();
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             return STATUS_ERROR;
         }
 
@@ -454,7 +460,7 @@ class TaskWorker extends Console
 
         $this->task = $this->getTaskInstance();
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             return STATUS_ERROR;
         }
 
@@ -489,8 +495,7 @@ class TaskWorker extends Console
         }
 
         Terminal::write(Terminal::table(
-            headers: ['Field', 'Value'], 
-            rows: $rows,
+            data: $rows,
             headerColor: 'green',
             shouldRetainNewlines: true
         ));
@@ -523,7 +528,7 @@ class TaskWorker extends Console
 
         $this->task = $this->getTaskInstance();
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             return STATUS_ERROR;
         }
 
@@ -548,11 +553,11 @@ class TaskWorker extends Console
     {
         $this->task = $this->getTaskInstance();
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             return STATUS_ERROR;
         }
 
-        $status = $this->input->getAnyOption('status', 's', Queue::ALL);
+        $status = $this->input->getAnyOption('status', 's', AbstractTaskQueue::ALL);
         $count = $this->task->purge($status);
 
         if ($count === 0) {
@@ -581,7 +586,7 @@ class TaskWorker extends Console
 
         $this->task = $this->getTaskInstance();
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             return STATUS_ERROR;
         }
 
@@ -611,7 +616,7 @@ class TaskWorker extends Console
 
         $this->task = $this->getTaskInstance();
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             Terminal::error('Invalid task class.');
             return STATUS_ERROR;
         }
@@ -642,7 +647,7 @@ class TaskWorker extends Console
 
         $this->task = $this->getTaskInstance();
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             Terminal::error('Invalid task class.');
             return STATUS_ERROR;
         }
@@ -671,7 +676,7 @@ class TaskWorker extends Console
     {
         $this->task = $this->getTaskInstance(true);
 
-        if ($this->task instanceof Queue) {
+        if ($this->task instanceof AbstractTaskQueue) {
             $flock = $this->input->getAnyOption('flock-worker', 'f');
 
             if($flock){
@@ -727,7 +732,7 @@ class TaskWorker extends Console
     {
         $this->task = $this->getTaskInstance(true);
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             return STATUS_ERROR;
         }
 
@@ -736,7 +741,7 @@ class TaskWorker extends Console
 
         if (!$info) {
             Terminal::writeln(sprintf(
-                'Missing logging flag. Set "%s::$eventLogging = true".',
+                'Missing logging flag. Set "%s::$taskEventTailing = true".',
                 $taskNamespace
             ), 'red');
             return STATUS_ERROR;
@@ -808,7 +813,7 @@ class TaskWorker extends Console
     {
         $this->task = $this->getTaskInstance(true);
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             return STATUS_ERROR;
         }
 
@@ -859,7 +864,7 @@ class TaskWorker extends Console
     {
         $this->task = $this->getTaskInstance(true);
 
-        if (!$this->task instanceof Queue) {
+        if (!$this->task instanceof AbstractTaskQueue) {
             return STATUS_ERROR;
         }
 
@@ -870,7 +875,7 @@ class TaskWorker extends Console
             return STATUS_ERROR;
         }
 
-        $status = $this->input->getAnyOption('status', 's', Queue::ALL);
+        $status = $this->input->getAnyOption('status', 's', AbstractTaskQueue::ALL);
         $metadata = '';
 
         if ($this->task->export($status, $dir, $metadata)) {
@@ -890,7 +895,7 @@ class TaskWorker extends Console
     /**
      * Get signal file path from class or create custom.
      */
-    private function getSignalPath(Queue $task): array
+    private function getSignalPath(AbstractTaskQueue $task): array
     {
         $info = $task->getPathInfo('signal');
 

@@ -108,6 +108,7 @@ final class Interval
     public function run(mixed $value = null): void
     {
         $this->running = true;
+        
         if ($this->fiber->isSuspended()) {
             $this->fiber->resume($value);
             return;
@@ -126,6 +127,7 @@ final class Interval
     public function clear(mixed $value = null): void
     {
         $this->running = false;
+        
         if ($this->fiber->isSuspended()) {
             $this->fiber->resume($value); 
             return;
@@ -165,16 +167,21 @@ final class Interval
      * Listen to interval timeout and execute callback.
      *
      * @param callable $callback The callback function to execute at each interval.
-     * @param float|int $seconds The interval duration in seconds.
+     * @param float|int $milliseconds The interval duration in milliseconds.
      * 
      * @return void 
      * @throws RuntimeException Throws if error occurs during execution.
      */
-    private function listen(callable $callback, float|int $seconds): void
+    private function listen(callable $callback, int $milliseconds): void
     {
         while ($this->running) {
             $value = Fiber::suspend();
-            uwait($seconds);
+
+            if (!$this->running) {
+                break;
+            }
+
+            usleep($milliseconds);
 
             try{
                 $callback($value ?? $this->value);

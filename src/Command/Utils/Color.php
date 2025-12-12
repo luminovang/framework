@@ -110,23 +110,32 @@ final class Color
     {
         $text = $arguments[0] ?? null;
 
+        $p3 = substr($name, 0, 3);
         $p2 = substr($name, 0, 2);
-        $type2 = lcfirst(substr($name, 2));
 
         if ($text === null) {
+            if ($p3 === 'fgc' || $p3 === 'bgc') {
+                return self::get(
+                    lcfirst(substr($name, 3)),
+                    $p3
+                );
+            }
+
+            $type2 = lcfirst(substr($name, 2));
+
             return match ($p2) {
                 'fg' => self::has($type2, 'fg') ? $type2 : null,
                 'bg' => self::has($type2, 'bg') ? $type2 : null,
-                default => self::get(lcfirst(substr($name, 3)), substr($name, 0, 3))
+                default => self::get(lcfirst(substr($name, 3)), $p3)
             };
         }
 
         if ($p2 === 'fg') {
-            return self::style($text, $type2);
+            return self::style($text, lcfirst(substr($name, 2)));
         }
 
         if ($p2 === 'bg') {
-            return self::style($text, null, $type2);
+            return self::style($text, null, lcfirst(substr($name, 2)));
         }
 
         return $text;

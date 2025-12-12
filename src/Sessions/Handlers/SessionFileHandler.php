@@ -18,14 +18,14 @@ use \ReturnTypeWillChange;
 use Luminova\Http\Network\IP;
 use Luminova\Sessions\Session;
 use Luminova\Storage\Filesystem;
-use Luminova\Base\SessionHandler;
+use Luminova\Base\AbstractSessionHandler;
 use Luminova\Exceptions\RuntimeException;
 use Luminova\Security\Encryption\Crypter;
 
 /**
  * Custom File Handler for session management with optional encryption support.
  */
-class SessionFileHandler extends SessionHandler
+class SessionFileHandler extends AbstractSessionHandler
 {
     /**
      * The directory where session files will be stored.

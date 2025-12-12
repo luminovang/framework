@@ -13,6 +13,9 @@ namespace Luminova\Interface;
 
 use Luminova\Exceptions\RuntimeException;
 
+/**
+ * @deprecated Will be removed.
+ */
 interface ServicesInterface
 {
     /**
@@ -20,9 +23,9 @@ interface ServicesInterface
      * Add each service in a new line within the bootstrap method.
      * 
      * Usage:
-     *     - self::newService(Configuration::class) as $config = service('Configuration')
-     *     - self::newService('\Luminova\Config\Configuration') as $config = service('Configuration')
-     *     - self::newService(Configuration:class, 'config') as $config = service('config')
+     *     - self::newService(AbstractConfig::class) as $config = service('Configuration')
+     *     - self::newService('\Luminova\Base\AbstractConfig') as $config = service('Configuration')
+     *     - self::newService(AbstractConfig:class, 'config') as $config = service('config')
      *     - Services::Configuration()
      *     - Services::config()
      * 

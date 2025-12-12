@@ -18,7 +18,7 @@ use Luminova\Runtime;
 use Luminova\Time\Time;
 use Luminova\Logger\Logger;
 use Luminova\Http\Network\IP;
-use Luminova\Base\SessionHandler;
+use Luminova\Base\AbstractSessionHandler;
 use \App\Config\Session as SessionConfig;
 use Luminova\Sessions\Managers\SessionManager;
 use Luminova\Interface\{
@@ -152,9 +152,9 @@ class Session implements SessionInterface, LazyObjectInterface
     /**
      * Session handler.
      * 
-     * @var SessionHandler $handler 
+     * @var AbstractSessionHandler $handler 
      */
-    private ?SessionHandler $handler = null;
+    private ?AbstractSessionHandler $handler = null;
 
     /**
      * Callback handler for ip change.
@@ -596,7 +596,7 @@ class Session implements SessionInterface, LazyObjectInterface
     /**
      * {@inheritDoc}
      */
-    public function setHandler(SessionHandler $handler): self
+    public function setHandler(AbstractSessionHandler $handler): self
     {
         $this->handler = $handler;
         return $this;
@@ -978,7 +978,7 @@ class Session implements SessionInterface, LazyObjectInterface
     {
         $isSession = $this->manager instanceof SessionManager;
 
-        if (!$isSession && $this->handler instanceof SessionHandler) {
+        if (!$isSession && $this->handler instanceof AbstractSessionHandler) {
             throw new RuntimeException(
                 sprintf(
                     'Session manager: "%s" does not support session save handlers. '
@@ -1523,7 +1523,7 @@ class Session implements SessionInterface, LazyObjectInterface
      */
     protected function registerSessionSaveHandler(): void
     {
-        if (!$this->handler instanceof SessionHandler) {
+        if (!$this->handler instanceof AbstractSessionHandler) {
             return;
         }
 

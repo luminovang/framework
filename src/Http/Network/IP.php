@@ -322,85 +322,170 @@ final class IP
     }
 
     /**
-     * Retrieve detailed IP address information from a third-party API.
+     * Retrieves detailed IP address information from a configured API provider.
      *
-     * - Uses the current client IP if `$ip` is null.
-     * - Caches responses locally to avoid repeated lookups.
-     * - Merges any additional `$metadata` into the stored result.
+     * Uses the client's IP address when `$ip` is null. Optionally caches
+     * successful lookup results according to the IP cache configuration
+     * and associates additional metadata with the result.
      *
-     * @param string|null $ip The IP address to query (default: detected client IP).
-     * @param array $metadata Optional metadata to associate with the lookup.
+     * @param string|null $ip The IP address to look up, or null to use the client's IP.
+     * @param array $metadata Optional metadata to associate with the lookup result.
      *
-     * @return object|null Return the resolved IP information as an object on success, or null on failure.
+     * @return array{
+     *     success: bool,
+     *     provider?: string,
+     *     datetime?: string,
+     *     details?: array,
+     *     metadata?: array,
+     *     error?: array{
+     *          status: int,
+     *          message: string
+     *     }
+     * } The IP information result on success, or error details on failure.
+     * 
+     * @see self::clearInfoCache() To delete cached IP details.
+     * @see IPConfig For API configuration.
+     * 
+     * > IP details are stored in `/writeable/caches/ip/` as `ip_info_{client-ip}.json`
      */
-    public static function info(?string $ip = null, array $metadata = []): ?object
+    public static function info(?string $ip = null, array $metadata = []): array
     {
-        static $path = null;
-        $ip ??= self::get();
-        $path ??= Luminova::root('/writeable/caches/ip/');
-        $filename =  "{$path}ip_info_{$ip}.json";
+        self::newIpConfig();
 
-        if (is_file($filename) && ($response = Filesystem::contents($filename)) !== false) {
-            return json_decode($response);
+        $ip ??= self::get();
+        $path = Luminova::root('/writeable/caches/ip/');
+        $filename = "{$path}ip_info_{$ip}.json";
+
+        $cacheEnabled = self::$config->cacheIpDetail;
+        $expiration = max(0, self::$config->cacheExpiration);
+
+        if ($cacheEnabled && is_file($filename)) {
+            $modified = filemtime($filename);
+
+            if (
+                $modified !== false
+                && ($expiration === 0 || ($modified + $expiration) > time())
+                && ($response = Filesystem::contents($filename)) !== false
+            ) {
+                $cached = json_decode($response, true);
+
+                if ($cached !== null) {
+                    return $cached;
+                }
+            }
         }
 
-        self::newIpConfig();
         [$url, $settings] = self::getProvider($ip);
 
-        if($url === null){
+        if ($url === null) {
             return self::error(sprintf(
-                'Invalid ip address ip api provider: "%s".', 
+                'Invalid IP address API provider: "%s".',
                 self::$config->apiProvider
             ), 700);
         }
 
         try {
-            $response = Async::await(fn() => Kernel::resolve(Kernel::SERVICE_HTTP_CLIENT, false)
-                ->request('GET', $url, $settings));
+            /**
+             * @var \Psr\Http\Message\ResponseInterface|\Luminova\Interface\ResponseInterface  $response
+             */
+            $response = Async::await(fn() => Kernel::resolve(
+                Kernel::SERVICE_HTTP_CLIENT,
+                false
+            )->request('GET', $url, $settings));
 
-            if($response->getContents() === null){
-                return self::error('No ip info available', $response->getStatusCode());
+            $contents = ($response instanceof \Luminova\Interface\ResponseInterface) 
+                ? $response->getContents()
+                : $response->getBody()->getContents();
+
+            if ($contents === null) {
+                return self::error(
+                    'No IP information available.', 
+                    $response->getStatusCode()
+                );
             }
 
-            $result = json_decode($response->getContents(), true, 512, JSON_THROW_ON_ERROR);
+            $result = json_decode(
+                $contents,
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
 
             if (isset($result['error'])) {
                 return self::error(
-                    $result['info'] ?? $result['reason'], 
+                    $result['info'] ?? $result['reason'],
                     $result['code'] ?? $response->getStatusCode()
                 );
             }
 
             $options = [
-                'success'   => true,
-                'provider'  => self::$config->apiProvider,
-                'datetime'  => date('Y-m-d H:i:s'),
-                'ipInfo'    => $result,
-                'metadata'  => $metadata,
+                'success'  => true,
+                'provider' => self::$config->apiProvider,
+                'datetime' => date('Y-m-d H:i:s'),
+                'details'  => $result,
+                'metadata' => $metadata,
             ];
 
-            if(make_dir($path)){
-                Filesystem::write(
-                    $filename, 
-                    json_encode($options, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT)
-                );
+            if ($cacheEnabled && make_dir($path)) {
+                try{
+                    Filesystem::write(
+                        $filename,
+                        json_encode($options, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT)
+                    );
+                } catch(Throwable){}
             }
 
-            return (object) $options;
+            return $options;
         } catch (Throwable $e) {
             return self::error($e->getMessage(), $e->getCode());
         }
     }
+
+    /**
+     * Deletes cached IP address information.
+     *
+     * Deletes the cache for the specified IP address, or clears all cached
+     * IP information when `$ip` is null.
+     *
+     * @param string|null $ip The IP address whose cache should be deleted, 
+     *                    or null to clear all IP caches.
+     *
+     * @return bool True if the cache was successfully deleted or cleared, false otherwise.
+     */
+    public static function clearInfoCache(?string $ip = null): bool
+    {
+        $path = Luminova::root('/writeable/caches/ip/');
+
+        try{
+            if ($ip !== null) {
+                $filename = "{$path}ip_info_{$ip}.json";
+
+                return !is_file($filename) 
+                    || Filesystem::delete($filename) > 0;
+            }
+
+            return !is_dir($path) 
+                || Filesystem::delete($path, true) > 0;
+        } catch(throwable){
+            return false;
+        }
+    }
   
     /**
-     * Check if an IP address (or the current client IP) is in the list of trusted proxy IPs or subnets.
+     * Determines whether an IP address belongs to a trusted proxy or subnet.
      *
-     * This checks against the application's trusted proxy configuration
-     * (`App\Config\IPConfig->trustedProxies`). Supports both IPv4 and IPv6 addresses.
+     * Uses the current client's IP address when `$ip` is null.
+     * Checks against the application's trusted proxy configuration
+     * (`Security::$trustedProxies`) and supports both IPv4 and IPv6 addresses,
+     * including CIDR subnet notation.
      *
-     * @param string|null $ip The IP address to verify. If null, the current client IP is used.
+     * Returns true when no trusted proxies are configured.
      *
-     * @return bool Returns true if the IP is a trusted proxy, false otherwise.
+     * @param string|null $ip The IP address to check, or null to use the client's IP.
+     *
+     * @return bool True if the IP address is trusted, false otherwise.
+     *
+     * @see Security::$trustedProxies
      */
     public static function isTrustedProxy(?string $ip = null): bool
     {
@@ -1259,11 +1344,17 @@ final class IP
      * @param string $message error message.
      * @param int $status Error status code.
      *
-     * @return object Return error information.
+     * @return array{
+     *      success: bool,
+     *      error: array{
+     *          status: int,
+     *          message: string
+     *      }
+     * } Return error information.
      */
-    private static function error(string $message, int $status = 404): object
+    private static function error(string $message, int $status = 404): array
     {
-        return (object) [
+        return [
             'success' => false,
             'error' => [
                 'status' => $status,

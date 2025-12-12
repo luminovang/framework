@@ -48,7 +48,9 @@ use Luminova\Interface\{
  * ```php
  * namespace App;
  * 
- * class Application extends Luminova\Foundation\Core\Application
+ * use Luminova\Foundation\Core\AbstractApplication;
+ * 
+ * class Application extends AbstractApplication
  * {
  *     protected function onPreCreate(): void 
  *     {
@@ -71,7 +73,7 @@ use Luminova\Interface\{
  * }
  * ```
  */
-class DI
+class DependencyResolver
 {
     /**
      * The class exposes a public static `getInstance()`.
@@ -120,7 +122,7 @@ class DI
      * @example - Defining a dependency:
      *
      * ```php
-     * DI::bind(\App\Utils\Test::class, function () {
+     * DependencyResolver::bind(\App\Utils\Test::class, function () {
      *     return new \App\Utils\Test('Hello world!');
      * });
      * ```
@@ -168,7 +170,7 @@ class DI
      * @example - Defining a singleton dependency:
      *
      * ```php
-     * DI::singleton(\App\Services\ExampleService::class, function () {
+     * DependencyResolver::singleton(\App\Services\ExampleService::class, function () {
      *     return new \App\Services\ExampleService();
      * });
      * ```
@@ -202,13 +204,13 @@ class DI
      * 
      * @example - Unbinding a service:
      * ```php
-     * use Luminova\Routing\DI;
+     * use Luminova\Routing\DependencyResolver;
      * 
      * // Remove a specific binding
-     * DI::unbind(\App\Utils\Test::class);
+     * DependencyResolver::unbind(\App\Utils\Test::class);
      * 
      * // Attempting to resolve now will return null
-     * $service = DI::resolve(\App\Utils\Test::class); // null
+     * $service = DependencyResolver::resolve(\App\Utils\Test::class); // null
      * ```
      * 
      * > **Note:** This method will silently do nothing if the binding does not exist. 
@@ -240,7 +242,7 @@ class DI
      * Determine if a class or interface is explicitly registered in the DI system.
      *
      * Unlike {@see self::has()}, this method only checks if the class
-     * was manually bound using DI::bind() or the application helper method.
+     * was manually bound using DependencyResolver::bind() or the application helper method.
      * It does NOT check for any default mappings.
      *
      * @param class-string $abstract Fully qualified class or interface name.
@@ -317,10 +319,10 @@ class DI
      *   $type = null;
      *   $error = null;
      *
-     *   if (DI::isInstantiable(App\Services\Mailer::class, $type, $error)) {
-     *       if ($type === DI::T_INSTANTIATABLE) {
+     *   if (DependencyResolver::isInstantiable(App\Services\Mailer::class, $type, $error)) {
+     *       if ($type === DependencyResolver::T_INSTANTIATABLE) {
      *           $mailer = new App\Services\Mailer();
-     *       } elseif ($type === DI::T_SINGLETON) {
+     *       } elseif ($type === DependencyResolver::T_SINGLETON) {
      *           $mailer = App\Services\Mailer::getInstance();
      *       }
      *   } else {

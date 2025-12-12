@@ -1008,7 +1008,11 @@ trait RequestTrait
             $this->serverParams['PHP_AUTH_PW'] = $parts['pass'];
         }
 
-        if ($this->body && empty($this->serverParams['CONTENT_TYPE']) && $this->isBodySupported($method)) {
+        if (
+            $this->body 
+            && empty($this->serverParams['CONTENT_TYPE']) 
+            && $this->isBodySupported($method)
+        ) {
             $this->serverParams['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
         }
 

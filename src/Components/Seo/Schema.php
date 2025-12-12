@@ -77,7 +77,7 @@ final class Schema implements LazyObjectInterface
             throw: false
         ) ?? [];
         
-        $this->intExtendsForWebpage();
+        self::intExtendsForWebpage();
     }
 
     /**
@@ -157,6 +157,7 @@ final class Schema implements LazyObjectInterface
             self::$extends, 
             $keepEmpty ? $object : array_filter($object)
         );
+
         return $this;
     }
 
@@ -265,17 +266,7 @@ final class Schema implements LazyObjectInterface
      */
     public function getObject(string $key, mixed $default = null): mixed
     {
-        $value = self::$extends[$key] ?? null;
-
-        if ($value === null) {
-            return $default;
-        }
-
-        if (is_array($value)) {
-            return $value;
-        }
-
-        return rtrim($this->addQueryParams((string) $value, $key), '/');
+        return self::getObjectValue($key, $default);
     }
 
     /**
@@ -288,7 +279,7 @@ final class Schema implements LazyObjectInterface
      */
     public function getTitle(): string
     {
-        return $this->getObject('title', '');
+        return self::getObjectValue('title', '');
     }
 
     /**
@@ -301,7 +292,7 @@ final class Schema implements LazyObjectInterface
      */
     public function getUrl(): string
     {
-        return $this->getObject('url', '');
+        return self::getObjectValue('url', '');
     }
 
     /**
@@ -346,16 +337,16 @@ final class Schema implements LazyObjectInterface
      */
     public function getHeadTags(): string 
     {
-        $meta = '<meta name="keywords" content="' . self::escape(implode(', ', (array) $this->getObject('keywords', []))) . '" />'
-            . '<meta name="description" content="' . self::escape($this->getObject('description', '')) . '" />';
+        $meta = '<meta name="keywords" content="' . self::escape(implode(', ', (array) self::getObjectValue('keywords', []))) . '" />'
+            . '<meta name="description" content="' . self::escape(self::getObjectValue('description', '')) . '" />';
 
-        foreach ((array) $this->getObject('canonicals', []) as $canonical) {
+        foreach ((array) self::getObjectValue('canonicals', []) as $canonical) {
             $meta .= '<link rel="canonical" href="' . self::escape(
-                $this->addQueryParams((string) $canonical, 'canonicals')
+                self::toQueryParams((string) $canonical, 'canonicals')
             ) . '" />';
         }
 
-        if ($this->getObject('isArticle') && ($article = $this->getObject('article', []))) {
+        if (self::getObjectValue('isArticle') && ($article = self::getObjectValue('article', []))) {
             $author = $article['author'] ?? [];
 
             if(($author['name'] ?? null)){
@@ -363,26 +354,31 @@ final class Schema implements LazyObjectInterface
             }
 
             $publisher = $article['publisher'] 
-                ?? ($this->getObject('organization', [])['name'] ?? '');
+                ?? (self::getObjectValue('organization', [])['name'] ?? '');
             $readingTime = $article['reading_time'] ?? null;
 
             if($publisher){
-                $meta .= '<meta property="article:publisher" content="' . self::escape($publisher) . '" />';
+                $meta .= '<meta property="article:publisher" content="' 
+                    . self::escape($publisher) . '" />';
             }
 
             if($readingTime){
                 $meta .= '<meta name="reading-time" content="' . self::escape($readingTime) . '" />';
             }
 
-            $meta .= '<meta property="article:published_time" content="' . $this->toDate($article['published_date'] ?? '') . '" />'
-                . '<meta property="article:modified_time" content="' . $this->toDate($article['modified_date'] ?? '') . '" />';
+            $meta .= '<meta property="article:published_time" content="' . self::toDate(
+                $article['published_date'] ?? ''
+            ) . '" />';
+            $meta .= '<meta property="article:modified_time" content="' . self::toDate(
+                $article['modified_date'] ?? ''
+            ) . '" />';
         }
 
-        $meta .= $this->addOpenGraph('og', (array) $this->getObject('facebook', []));
-        $meta .= $this->addOpenGraph('twitter', (array) $this->getObject('twitter', []));
+        $meta .= self::addOpenGraph('og', (array) self::getObjectValue('facebook', []));
+        $meta .= self::addOpenGraph('twitter', (array) self::getObjectValue('twitter', []));
 
-        if (($tags = (array) $this->getObject('tags', []))) {
-            $meta .= $this->buildHeaderTags($tags);
+        if (($tags = (array) self::getObjectValue('tags', []))) {
+            $meta .= self::buildHeaderTags($tags);
         }
 
         //return preg_replace('/<meta\b[^>]*\bcontent\s*=\s*(["\'])\s*(?:@)?\s*\1[^>]*>/i','', $meta);
@@ -403,23 +399,23 @@ final class Schema implements LazyObjectInterface
      */
     public function toJsonLd(): array
     {
-        $breadcrumbs = (array) $this->getObject('breadcrumbs', []);
-        $image = $this->getObject('image', []);
-        $organization = $this->getObject('organization', []);
-        $webpage = $this->getObject('webpage.entities', []) ?? [];
-        $description = self::escape($this->getObject('description', ''));
+        $breadcrumbs = (array) self::getObjectValue('breadcrumbs', []);
+        $image = self::getObjectValue('image', []);
+        $organization = self::getObjectValue('organization', []);
+        $webpage = self::getObjectValue('webpage.entities', []) ?? [];
+        $description = self::escape(self::getObjectValue('description', ''));
         $orgDescription = self::escape($organization['description'] ?? '');
-        $defaultImage = $this->toImageUrl(
+        $defaultImage = self::toImageUrl(
             $image['url'] ?? $image['thumbnail'] ?? ''
         );
 
         // Request URL
-        $url = $this->getObject('url');
-        $language = $this->getDefault('language', 'en');
-        $title = $this->getObject('title', '');
+        $url = self::getObjectValue('url');
+        $language = self::getDefault('language', 'en');
+        $title = self::getObjectValue('title', '');
 
         // Default ID
-        $id = rtrim($this->getDefault('id', APP_URL), '/');
+        $id = rtrim(self::getDefault('id', APP_URL), '/');
         $urlId = rtrim($url, '/');
         $orgLogoId = "{$id}/#organizationLogo";
         $orgImageId = "{$id}/#organizationImage";
@@ -445,7 +441,7 @@ final class Schema implements LazyObjectInterface
             'description' => $description,
         ];
 
-        $schema['primaryImage'] = $this->toImageObject(
+        $schema['primaryImage'] = self::toImageObject(
             $image ?: null,
             $primaryImageId,
             $language,
@@ -461,19 +457,19 @@ final class Schema implements LazyObjectInterface
             'duns' => $organization['duns'] ?? null,
             'email' => $organization['email'] ?? null,
             'sameAs' => (array) ($organization['links'] ?? []),
-            'logo' => $this->toImageObject(
+            'logo' => self::toImageObject(
                 $organization['logo'] ?? null, 
                 $orgLogoId, 
                 $language,
                 defaultId: $primaryImageId
             ),
-            'image' => $this->toImageObject(
+            'image' => self::toImageObject(
                 $organization['image'] ?? null, 
                 $orgImageId, 
                 $language,
                 defaultId: $primaryImageId
             ),
-            ...$this->parseItemObject($organization['entities'] ?? [])
+            ...self::parseItemObject($organization['entities'] ?? [])
         ];
 
         $address = $organization['address'] ?? null;
@@ -487,11 +483,11 @@ final class Schema implements LazyObjectInterface
             ];
         }
 
-        $actions = $this->getObject('actions') 
-            ?? $this->getObject('potentialAction');
+        $actions = self::getObjectValue('actions') 
+            ?? self::getObjectValue('potentialAction');
 
         if(!$actions){
-            $search = $this->getObject('search');
+            $search = self::getObjectValue('search');
             $actions = [
                 'type'  => 'SearchAction',
                 'name'  => 'Search',
@@ -504,13 +500,13 @@ final class Schema implements LazyObjectInterface
             '@type' => 'WebSite',
             '@id' => $id . '/#website',
             'url' => self::$url,
-            'name' => $this->getObject('name', $title),
+            'name' => self::getObjectValue('name', $title),
             'description' => $orgDescription,
             'publisher' => ['@id' => $id . '/#organization'],
-            'potentialAction' => $this->parsePotentialAction($actions),
+            'potentialAction' => self::parsePotentialAction($actions),
             'image' => ['@id' => $primaryImageId],
             'inLanguage' => $language,
-            ...$this->parseItemObject($this->getObject('website.entities', []) ?? [])
+            ...self::parseItemObject(self::getObjectValue('website.entities', []) ?? [])
         ];
 
         $schema['webpage'] = [
@@ -518,11 +514,11 @@ final class Schema implements LazyObjectInterface
             '@id' => $urlId . '/#webpage',
             'url' => $url,
             'name' => $title,
-            'thumbnailUrl' => $this->toImageUrl(
+            'thumbnailUrl' => self::toImageUrl(
                 $webpage['thumbnail'] 
                     ?? $defaultImage
             ),
-            'image' => $this->toImageObject(
+            'image' => self::toImageObject(
                 $webpage ?: null, 
                 $webpageImageId,
                 $language,
@@ -530,7 +526,7 @@ final class Schema implements LazyObjectInterface
             ),
             'description' => $description,
             'inLanguage' => $language,
-            'potentialAction' => $this->parsePotentialAction(
+            'potentialAction' => self::parsePotentialAction(
                 $webpage['actions'] ?? $webpage['potentialAction'] ?? [
                     'type'  => 'ReadAction',
                     'name'  => 'Read',
@@ -541,11 +537,11 @@ final class Schema implements LazyObjectInterface
             'isPartOf' => ['@id' => $id . '/#website'],
             'breadcrumb' => ['@id' => $urlId . '/#breadcrumb'],
             'primaryImageOfPage' => ['@id' => $primaryImageId],
-            ...$this->parseItemObject($webpage)
+            ...self::parseItemObject($webpage)
         ];
 
-        if ($this->getObject('isArticle')) {
-            $schema['article'] = $this->buildArticleSchema(
+        if (self::getObjectValue('isArticle')) {
+            $schema['article'] = self::buildArticleSchema(
                 $id,
                 $urlId,
                 $url,
@@ -556,8 +552,8 @@ final class Schema implements LazyObjectInterface
             );
         }
 
-        if ($this->getObject('isProduct')) {
-            $schema['product'] = $this->buildProductSchema(
+        if (self::getObjectValue('isProduct')) {
+            $schema['product'] = self::buildProductSchema(
                 $urlId,
                 $url,
                 $title,
@@ -566,20 +562,43 @@ final class Schema implements LazyObjectInterface
             );
         }
 
-        $schema['global'] = $this->parseItemObject(
-            $this->getObject('global.entities', [])
+        $schema['global'] = self::parseItemObject(
+            self::getObjectValue('global.entities', [])
         );
 
         $schema['breadcrumb'] = [
             '@type' => 'BreadcrumbList',
             '@id' => $urlId . '/#breadcrumb',
-            'itemListElement' => $this->breadcrumbs($breadcrumbs, $orgDescription)
+            'itemListElement' => self::breadcrumbs($breadcrumbs, $orgDescription)
         ];
 
         return [
             '@context' => 'https://schema.org',
-            '@graph' => $this->filter($schema)
+            '@graph' => self::filter($schema, $this->filterValues)
         ];
+    }
+
+    /**
+     * Undocumented function
+     *
+     * @param string $key
+     * @param mixed $default
+     * 
+     * @return mixed
+     */
+    private static function getObjectValue(string $key, mixed $default = null): mixed
+    {
+        $value = self::$extends[$key] ?? null;
+
+        if ($value === null) {
+            return $default;
+        }
+
+        if (is_array($value)) {
+            return $value;
+        }
+
+        return rtrim(self::toQueryParams((string) $value, $key), '/');
     }
 
     /**
@@ -593,7 +612,7 @@ final class Schema implements LazyObjectInterface
      * @param array<int,array<string,mixed>> $actions List of potential action definitions
      * @return array<int,array<string,mixed>> Parsed Schema.org actions
      */
-    private function parsePotentialAction(array $actions): array
+    private static function parsePotentialAction(array $actions): array
     {
         $schema = [];
         $actions = array_is_list($actions) ? $actions : [$actions];
@@ -656,7 +675,7 @@ final class Schema implements LazyObjectInterface
      *
      * @return array<string,mixed>   Structured Article schema
      */
-    public function buildArticleSchema(
+    public static function buildArticleSchema(
         string $id, 
         string $urlId, 
         array|string|null $url, 
@@ -666,9 +685,9 @@ final class Schema implements LazyObjectInterface
         ?string $imageUrl
     ): array
     {
-        $article = $this->getObject('article', []);
+        $article = self::getObjectValue('article', []);
         $description = self::escape($article['description'] ?? $description);
-        $keywords = $this->addKeywords($article['keywords'] ?? []);
+        $keywords = self::addKeywords($article['keywords'] ?? []);
         $author = $article['author'] ?? [];
         $thumbnail = $article['thumbnail'] 
             ?? $imageUrl
@@ -686,26 +705,26 @@ final class Schema implements LazyObjectInterface
             'description' => $description,
             'name' => $article['title'] ?? $title,
             'url' => $url,
-            'datePublished' => $this->toDate($article['published_date'] ?? ''),
-            'dateModified' => $this->toDate($article['modified_date'] ??  ''),
+            'datePublished' => self::toDate($article['published_date'] ?? ''),
+            'dateModified' => self::toDate($article['modified_date'] ??  ''),
             'keywords' => $keywords,
             'articleSection' => (array) ($article['section'] ??  []),
             'inLanguage' => $language,
-            'image' => $this->toImageObject(
+            'image' => self::toImageObject(
                 $article['image'] ?? null, 
                 "{$urlId}/#{$type}Image", 
                 $language,
                 true,
                 "{$urlId}/#primaryimage"
             ),
-            'potentialAction' => $this->parsePotentialAction(
+            'potentialAction' => self::parsePotentialAction(
                 $article['actions'] ?? $article['potentialAction'] ?? [
                     'type' => 'CommentAction',
                     'name' => 'Comment',
                     'target' => [$urlId . '/#respond']
                 ]
             ),
-            'copyrightYear' => $this->toYear($article['published_date'] ??  null),
+            'copyrightYear' => self::toYear($article['published_date'] ?? null),
             'isPartOf' => ['@id' => $urlId . '/#webpage'],
             'mainEntityOfPage' => ['@id' => $urlId . '/#webpage'],
             'publisher' => ['@id' => $id . '/#organization'],
@@ -713,11 +732,11 @@ final class Schema implements LazyObjectInterface
             'copyrightHolder' => ['@id' => $id . '/#organization'],
             'citation' => $article['citation'] ?? null,
             'license' => $article['license'] ?? null,
-            ...$this->parseItemObject($article['entities'] ?? [])
+            ...self::parseItemObject($article['entities'] ?? [])
         ];
 
         if($thumbnail){
-            $schema['thumbnailUrl'] = $this->toImageUrl($thumbnail ?? '');
+            $schema['thumbnailUrl'] = self::toImageUrl($thumbnail ?? '');
         }
 
         if($words !== null){
@@ -737,11 +756,11 @@ final class Schema implements LazyObjectInterface
                 '@id' => $id . '#/person/' . $authorId,
                 'name' => $author['name'] ?? $author['id'] ?? '',
                 'url' => $author['url'] ?? (self::$url . "/author/{$authorId}"),
-                ...$this->parseItemObject($author['entities'] ?? [])
+                ...self::parseItemObject($author['entities'] ?? [])
             ];
 
             if($image){
-                $schema['author']['image'] = $this->toImageObject(
+                $schema['author']['image'] = self::toImageObject(
                     $image, 
                     "{$id}/person/{$authorId}/#personlogo",
                     $language
@@ -770,7 +789,7 @@ final class Schema implements LazyObjectInterface
      *
      * @return array<string,mixed>           Structured Product schema
      */
-    public function buildProductSchema(
+    public static function buildProductSchema(
         string $urlId, 
         array|string|null $url, 
         ?string $title, 
@@ -778,9 +797,9 @@ final class Schema implements LazyObjectInterface
         ?string $imageUrl
     ): array
     {
-        $product = $this->getObject('product', []);
+        $product = self::getObjectValue('product', []);
         $description = self::escape($product['description'] ?? $description);
-        $keywords = $this->addKeywords($product['keywords'] ?? []);
+        $keywords = self::addKeywords($product['keywords'] ?? []);
         $offers = $product['offers'] ?? [];
         $thumbnail = $product['thumbnail'] ?? $imageUrl ?? null;
         $brand = $product['brand'] ?? [];
@@ -794,7 +813,7 @@ final class Schema implements LazyObjectInterface
             'category' => $product['category'] ?? '',
             'url' => $url,
             'sku' => $product['sku'] ?? null,
-            'image' => $this->toImageObject(
+            'image' => self::toImageObject(
                 $product['image'] ?? null, 
                 "{$urlId}/#{$type}Image",
                 null,
@@ -802,22 +821,22 @@ final class Schema implements LazyObjectInterface
                 "{$urlId}/#primaryimage"
             ),
             'keywords' => $keywords,
-            ...$this->parseItemObject($product['entities'] ?? [])
+            ...self::parseItemObject($product['entities'] ?? [])
         ];
 
         if($thumbnail){
-            $schema['thumbnailUrl'] = $this->toImageUrl($thumbnail ?? '');
+            $schema['thumbnailUrl'] = self::toImageUrl($thumbnail ?? '');
         }
 
         if($brand){
             $schema['brand'] = [
                 '@type' => 'Brand',
-                ...$this->parseItemObject($brand)
+                ...self::parseItemObject($brand)
             ];
         }
 
         if($offers){
-            $schema['offers'] = $this->parseOffers($offers);
+            $schema['offers'] = self::parseOffers($offers);
         }
 
         return $schema;
@@ -833,7 +852,7 @@ final class Schema implements LazyObjectInterface
      * @param string $value
      * @return string
      */
-    private function toSchemeUrl(string $value): string
+    private static function toSchemeUrl(string $value): string
     {
         if ($value === '') {
             return '';
@@ -854,7 +873,7 @@ final class Schema implements LazyObjectInterface
      * @param array|string $keywords
      * @return array<int,string> Return array list of keywords.
      */
-    private function addKeywords(array|string $keywords): array
+    private static function addKeywords(array|string $keywords): array
     {
         if($keywords === '' || $keywords === []){
             return self::$extends['keywords'] ?? [];
@@ -901,7 +920,7 @@ final class Schema implements LazyObjectInterface
      *
      * @return array An array of offers formatted for JSON-LD consumption
      */
-    private function parseOffers($offers): array
+    private static function parseOffers($offers): array
     {
         if(!$offers){
             return [];
@@ -933,19 +952,19 @@ final class Schema implements LazyObjectInterface
                 '@type' => 'Offer',
                 'price' => (string) $price,
                 'priceCurrency' => $currency,
-                'availability' => $this->toSchemeUrl($offer['availability'] ?? 'InStock')
+                'availability' => self::toSchemeUrl($offer['availability'] ?? 'InStock')
             ];
 
             if($until){
-                $item['priceValidUntil'] = $this->toDate($until);
+                $item['priceValidUntil'] = self::toDate($until);
             }
 
             if($condition){
-                $item['itemCondition'] = $this->toSchemeUrl($condition);
+                $item['itemCondition'] = self::toSchemeUrl($condition);
             }
 
             if($function){
-                $item['businessFunction'] = $this->toSchemeUrl($function);
+                $item['businessFunction'] = self::toSchemeUrl($function);
             }
 
             if($eligible){
@@ -957,10 +976,12 @@ final class Schema implements LazyObjectInterface
             }
 
             if (!empty($offer['url'])) {
-                $item['url'] = array_is_list($offer['url']) ? $offer['url'] : [$offer['url']];
+                $item['url'] = array_is_list($offer['url']) 
+                    ? $offer['url'] 
+                    : [$offer['url']];
             }
             
-            $schema[] = array_merge($item, $this->parseItemObject($offer['entities'] ?? []));
+            $schema[] = array_merge($item, self::parseItemObject($offer['entities'] ?? []));
         }
 
         return $schema;
@@ -976,7 +997,7 @@ final class Schema implements LazyObjectInterface
      * @param array<string,mixed>|null $items
      * @return array<string,mixed>
      */
-    private function parseItemObject(?array $items): array 
+    private static function parseItemObject(?array $items): array 
     {
         if(!$items){
             return [];
@@ -995,7 +1016,7 @@ final class Schema implements LazyObjectInterface
             };
 
             if ($key === 'keywords') {
-                $data['keywords'] = $this->addKeywords($item);
+                $data['keywords'] = self::addKeywords($item);
                 continue;
             }
 
@@ -1006,15 +1027,15 @@ final class Schema implements LazyObjectInterface
                 if (array_is_list($item)) {
                     foreach ($item as $name => $value) {
                         $item[$name] = is_array($value)
-                            ? $this->parseItemObject($value)
+                            ? self::parseItemObject($value)
                             : $value;
                     }
 
                 } else {
                     if (in_array($property, ['image', 'logo', 'photo'], true)) {
-                        $item = $this->toImageObject($item, $id, null, true);
+                        $item = self::toImageObject($item, $id, null, true);
                     } else {
-                        $item = $this->parseItemObject($item);
+                        $item = self::parseItemObject($item);
                     }
                 }
             }else{
@@ -1046,7 +1067,7 @@ final class Schema implements LazyObjectInterface
      * @param array $schema Input schema data to be cleaned.
      * @return array Cleaned schema data, ready for inclusion in the structured data graph.
      */
-    private function filter(array $schema): array 
+    private static function filter(array $schema, array $filters): array 
     {
         $graph = [];
         foreach ($schema as $item) {
@@ -1056,7 +1077,7 @@ final class Schema implements LazyObjectInterface
 
             $clean = array_filter(
                 $item, 
-                fn(mixed $v) => !in_array($v, $this->filterValues, true)
+                fn(mixed $v) => !in_array($v, $filters, true)
             );
 
             if ($clean !== []) {
@@ -1098,7 +1119,7 @@ final class Schema implements LazyObjectInterface
      * @return string|array|null Returns a single URL string, an ImageObject array, 
      *                           a list of ImageObjects, or null if no image is provided.
      */
-    private function toImageObject(
+    private static function toImageObject(
         string|array|null $image, 
         ?string $urlId = null,
         ?string $language = null,
@@ -1115,20 +1136,20 @@ final class Schema implements LazyObjectInterface
         }
 
         if(is_string($image)){
-            return $this->toImageUrl($image);
+            return self::toImageUrl($image);
         }
 
         if($allowList && array_is_list($image)){
             $list = [];
 
             foreach($image as $url){
-                $list[] = $this->toImage($url);
+                $list[] = self::toImage($url);
             }
 
             return $list;
         }
 
-        $image = $this->toImage($image);
+        $image = self::toImage($image);
 
         if(!$image){
             if(!$allowList && $defaultId){
@@ -1165,15 +1186,15 @@ final class Schema implements LazyObjectInterface
      * @return array|string|null Returns an ImageObject array or URL string, 
      *                           or null if no valid image is found.
      */
-    private function toImage(array|string|null $item): mixed
+    private static function toImage(array|string|null $item): mixed
     {
         $image = $item['url'] ?? null;
 
         if(!$image){
-            return $this->toImageUrl($item);
+            return self::toImageUrl($item);
         }
 
-        $url = isset($item['url']) ? $this->toImageUrl($item['url']) : $this->toImageUrl($item);
+        $url = isset($item['url']) ? self::toImageUrl($item['url']) : self::toImageUrl($item);
 
         if (!$url) {
             return null;
@@ -1203,7 +1224,7 @@ final class Schema implements LazyObjectInterface
      * 
      * @return string HTML string with head tags only.
      */
-    private function buildHeaderTags(array $items): string 
+    private static function buildHeaderTags(array $items): string 
     {
         $allowed = ['meta', 'link'];
         $html = '';
@@ -1247,21 +1268,21 @@ final class Schema implements LazyObjectInterface
      * @param array  $properties Key/value pairs of graph data
      * @return string HTML meta tags string
      */
-    private function addOpenGraph(string $graph, array $properties): string 
+    private static function addOpenGraph(string $graph, array $properties): string 
     {
         $tag = '';
         $properties += [
-            'title' => $this->getObject("title", ''),
-            'description' => $this->getObject("description", '')
+            'title' => self::getObjectValue("title", ''),
+            'description' => self::getObjectValue("description", '')
         ]; 
 
         if($graph === 'og'){
-            $properties['url'] ??= $this->getObject('url', '');
-            $properties['locale'] ??= $this->getDefault('locale', 'en');
-            $properties['site_name'] ??= $this->getObject("name", '');
+            $properties['url'] ??= self::getObjectValue('url', '');
+            $properties['locale'] ??= self::getDefault('locale', 'en');
+            $properties['site_name'] ??= self::getObjectValue("name", '');
         }
 
-        if(!isset($properties['image']['url']) && ($image = $this->getObject('image', []))){
+        if(!isset($properties['image']['url']) && ($image = self::getObjectValue('image', []))){
             $properties['image'] = $image;
         }
 
@@ -1283,7 +1304,7 @@ final class Schema implements LazyObjectInterface
 
                     if($key === 'url'){
                         $idx = '';
-                        $value = $this->toImageUrl($value);
+                        $value = self::toImageUrl($value);
                     }
       
                     $tag .= '<meta property="' . $graph . ':image' . $idx .'" content="'. $value .'" />';
@@ -1319,7 +1340,7 @@ final class Schema implements LazyObjectInterface
      * 
      * @return string Return the full image URL or an empty string if unavailable.
      */
-    private function toImageUrl(?string $image): string 
+    private static function toImageUrl(?string $image): string 
     {
         if(empty($image)){
             return '';
@@ -1329,7 +1350,7 @@ final class Schema implements LazyObjectInterface
             return $image;
         }
 
-        $imageObject = $this->getObject('image', []);
+        $imageObject = self::getObjectValue('image', []);
 
         if($imageObject === []){
             return $image;
@@ -1349,9 +1370,9 @@ final class Schema implements LazyObjectInterface
      * 
      * @return string Return the date in ISO 8601 format.
      */
-    private function toDate(?string $date): string
+    private static function toDate(?string $date): string
     {
-        if(empty($date)){
+        if($date === null || trim($date) === ''){
             return '';
         }
 
@@ -1369,9 +1390,11 @@ final class Schema implements LazyObjectInterface
      * 
      * @return string Return year from publish or modified date.
      */
-    private function toYear(?string $date): string 
+    private static function toYear(?string $date): string 
     {
-        return ($date === null) ? '' : date('Y', strtotime($date));
+        return ($date === null || trim($date) === '') 
+            ? '' 
+            : date('Y', strtotime($date));
     }
 
     /**
@@ -1381,7 +1404,7 @@ final class Schema implements LazyObjectInterface
      * 
      * @return array<int,mixed> Return the breadcrumb list.
      */
-    private function breadcrumbs(array $breadcrumbs, ?string $orgDescription): array
+    private static function breadcrumbs(array $breadcrumbs, ?string $orgDescription): array
     {
         $listItem = [];
 
@@ -1431,17 +1454,17 @@ final class Schema implements LazyObjectInterface
      *
      * @return void
      */
-    private function intExtendsForWebpage(): void
+    private static function intExtendsForWebpage(): void
     {
         self::$extends = [
-            'id' => $this->getDefault('id', APP_URL),
-            'name' => $this->getDefault('name', APP_NAME),
-            'url' => $this->getDefault('url'),
-            'language' => $this->getDefault('language', 'en-US'),
-            'locale' => $this->getDefault('locale', 'en'),
-            'title' => $this->getDefault('title'),
-            'image' => $this->getDefault('image', []),
-            'keywords' => $this->getDefault('keywords', []),
+            'id' => self::getDefault('id', APP_URL),
+            'name' => self::getDefault('name', APP_NAME),
+            'url' => self::getDefault('url'),
+            'language' => self::getDefault('language', 'en-US'),
+            'locale' => self::getDefault('locale', 'en'),
+            'title' => self::getDefault('title'),
+            'image' => self::getDefault('image', []),
+            'keywords' => self::getDefault('keywords', []),
             'isArticle' => false,
             'isProduct' => false,
             'article' => [],
@@ -1451,11 +1474,11 @@ final class Schema implements LazyObjectInterface
             'global.entities' => [],
             'website.entities' => [],
             'webpage.entities' => [],
-            'organization' => $this->getDefault('organization', []),
-            'description' => $this->getDefault('description'),
-            'facebook' => $this->getDefault('facebook', []),
-            'twitter' => $this->getDefault('twitter', []),
-            'search' => $this->getDefault('search', []),
+            'organization' => self::getDefault('organization', []),
+            'description' => self::getDefault('description'),
+            'facebook' => self::getDefault('facebook', []),
+            'twitter' => self::getDefault('twitter', []),
+            'search' => self::getDefault('search', []),
         ];
     }
 
@@ -1467,7 +1490,7 @@ final class Schema implements LazyObjectInterface
      * 
      * @return mixed Return the values of the provided key.
      */
-    private function getDefault(string $key, mixed $default = null): mixed
+    private static function getDefault(string $key, mixed $default = null): mixed
     {
         return self::$default[$key] ?? $default;
     }
@@ -1480,7 +1503,7 @@ final class Schema implements LazyObjectInterface
      * 
      * @return string Return URL with query param.
      */
-    private function addQueryParams(string $url, string $key): string 
+    private static function toQueryParams(string $url, string $key): string 
     {
         $query = Request::capture()->getQueryString();
 

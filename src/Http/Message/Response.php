@@ -83,7 +83,10 @@ class Response implements ResponseInterface, Stringable
             return $this->body;
         }
 
-        return $this->body = Stream::fromString((string) $this->body, readOnly: true);
+        return $this->body = Stream::fromString(
+            (string) $this->body, 
+            readOnly: true
+        );
     }
 
     /**
@@ -195,7 +198,7 @@ class Response implements ResponseInterface, Stringable
         }
 
         return $this->getBody()->getSize() 
-            ?? strlen($this->getContents(), $encoding);
+            ?? strlen($this->getContents());
     }
 
     /**
@@ -220,7 +223,11 @@ class Response implements ResponseInterface, Stringable
         if($phrase !== []){
             $status = $phrase[0] ?? null;
 
-            if ($phrase && is_string($status) && preg_match('/^HTTP\/(\d+\.\d+)/', $status, $matches)) {
+            if (
+                $phrase 
+                && is_string($status) 
+                && preg_match('/^HTTP\/(\d+\.\d+)/', $status, $matches)
+            ) {
                 return $this->protocolVersion = $matches[1];
             }
         }
@@ -247,9 +254,9 @@ class Response implements ResponseInterface, Stringable
      */
     public function withStatus(int $code, string $reasonPhrase = ''): static
     {
-        if ($code < 100 || $code >= 600) {
+        if (!HttpStatus::isValid($code)) {
             throw new InvalidArgumentException(sprintf(
-                'Invalid HTTP status code: %d was provided, status code must be between 1xx and 5xx.',
+                'Invalid HTTP status code: %d, status code must be between 1xx and 5xx.',
                 $code
             ));
         }

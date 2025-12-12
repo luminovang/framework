@@ -18,9 +18,9 @@ use \JsonException;
 use Luminova\Luminova;
 use \DateTimeInterface;
 use Luminova\Time\Time;
-use Luminova\Base\Cache;
 use Luminova\Config\Env;
 use Luminova\Promise\Promise;
+use Luminova\Base\AbstractCache;
 use Luminova\Database\Query\Expression;
 use Luminova\Database\Query\CaseExpression;
 use Luminova\Database\Query\Helpers\RawExpression;
@@ -2246,21 +2246,15 @@ final class Builder implements LazyObjectInterface
     }
 
     /**
-     * Calculates pagination metadata from the requested page, page size, and
-     * total number of records.
+     * Generate pagination details for a given page and record limit.
      *
-     * Normalizes the page and limit to a minimum of 1, calculates the total number
-     * of pages, and clamps the requested page when records are available.
-     * The offset is calculated from the normalized page and limit, then adjusted
-     * to stay within the available records.
-     *
-     * Returns metadata for the current page, including the record offset, total
-     * pages, and previous and next page navigation details. When no records are
-     * available, the total page count is 0 and the offset is 0.
+     * Calculates the total number of pages, record offset, and navigation
+     * availability. The requested page is clamped to the available page range
+     * when the total record count is known.
      *
      * @param int $page The requested page number, starting from 1.
      * @param int $limit The maximum number of records per page.
-     * @param int $records The total number of records.
+     * @param int $records The total number of available records.
      *
      * @return array{
      *     page:int,
@@ -2270,26 +2264,24 @@ final class Builder implements LazyObjectInterface
      *     pages:int,
      *     hasNext:bool,
      *     hasPrev:bool,
-     *     next:?int,
-     *     prev:?int
-     * } Returns the normalized pagination values and navigation metadata.
+     *     next:int|null,
+     *     prev:int|null
+     * } Returns pagination details and navigation information.
      */
     public static function pagination(int $page, int $limit, int $records = 0): array
     {
         $limit = max(1, $limit);
-        $page  = max(1, $page);
+        $page = max(1, $page);
 
-        $pages = ($records > 0) ? (int) ceil($records / $limit) : 0;
+        $pages = ($records > 0)
+            ? (int) ceil($records / $limit)
+            : 0;
 
         if ($pages > 0) {
             $page = min($page, $pages);
         }
 
         $offset = ($page - 1) * $limit;
-
-        if ($records > 0) {
-            $offset = min($offset, max(0, $records - $limit));
-        }
 
         $hasPrev = $page > 1;
         $hasNext = ($pages > 0 && $page < $pages);
@@ -4492,7 +4484,7 @@ final class Builder implements LazyObjectInterface
     {
         $this->isCacheable = $enable;
 
-        if(!$enable && $this->cache instanceof Cache){
+        if(!$enable && $this->cache instanceof AbstractCache){
             $this->cache->disconnect();
             $this->cache = null;
         }
@@ -4566,11 +4558,11 @@ final class Builder implements LazyObjectInterface
      * This method returns the static cache instance used by the class.
      * The cache instance is typically set up earlier in the class's lifecycle.
      *
-     * @return Cache|null Returns the current cache instance if set, or null if no cache has been initialized.
+     * @return AbstractCache|null Returns the current cache instance if set, or null if no cache has been initialized.
      * 
      * @group QUERY_CACHING
      */
-    public function getCache(): ?Cache
+    public function getCache(): ?AbstractCache
     {
         return $this->cache;
     }
@@ -4602,7 +4594,10 @@ final class Builder implements LazyObjectInterface
      */
     public function deleteCache(): bool
     {
-        if(!$this->cacheKey || !$this->cache instanceof Cache){
+        if(
+            !$this->cacheKey 
+            || !$this->cache instanceof AbstractCache
+        ){
             throw new RuntimeException(
                 'Cannot delete cache: caching is not initialized or the cache key is missing.'
             );
@@ -4649,7 +4644,7 @@ final class Builder implements LazyObjectInterface
      */
     public function clearCache(): bool
     {
-        if(!$this->cache instanceof Cache){
+        if(!$this->cache instanceof AbstractCache){
             throw new RuntimeException(
                 'Cannot clear cache: caching is not initialized.'
             );
@@ -7100,7 +7095,7 @@ final class Builder implements LazyObjectInterface
                 $this->db->close();
             }
 
-            if($this->isCacheable && $this->cache instanceof Cache){
+            if($this->isCacheable && $this->cache instanceof AbstractCache){
                 $this->cache->disconnect();
                 $this->cacheInfo['connected'] = false;
             }

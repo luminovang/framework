@@ -29,7 +29,7 @@ class Time extends DateTimeImmutable implements Stringable
      * 
      * @var string UTC_TIMEZONE
      */
-    private const UTC_TIMEZONE = 'UTC';
+    public const UTC_TIMEZONE = 'UTC';
 
     /**
      * Datetime format used when casting the instance to a string.
@@ -352,20 +352,21 @@ class Time extends DateTimeImmutable implements Stringable
      * $datetime = Time::fromRelative('10 hours ago')->format('Y-m-d H:i:s.u');
      * ```
      */
-    public static function fromRelative(string $datetime, DateTimeZone|string|null $timezone = null): self
+    public static function fromRelative(
+        string $datetime,
+        DateTimeZone|string|null $timezone = null
+    ): self 
     {
-        $timezone = ($timezone !== null) 
-            ? self::timezone($timezone) 
-            : $timezone;
+        $timezone = self::newTimezone($timezone);
 
         if (self::isTimeAgo($datetime)) {
             return self::fromTimeAgo($datetime, $timezone);
         }
 
         if (self::isRelative($datetime)) {
-            $now = new self('now', $timezone);
+            $now = (new self(null, $timezone))->modify($datetime);
 
-            if ($now->modify($datetime) === false) {
+            if ($now === false) {
                 throw new DateTimeException(
                     "Invalid relative time '{$datetime}' passed"
                 );
@@ -374,11 +375,7 @@ class Time extends DateTimeImmutable implements Stringable
             $now = new self($datetime, $timezone);
         }
 
-        if ($timezone instanceof DateTimeZone) {
-            $now = $now->setTimezone($timezone);
-        }
-
-        return $now;
+        return $now->setTimezone($timezone);
     }
 
     /**
@@ -403,7 +400,7 @@ class Time extends DateTimeImmutable implements Stringable
             return parent::createFromFormat(
                 $format, 
                 $datetime, 
-                $timezone
+                self::newTimezone($timezone)
             );
         } catch(Throwable $e){
             throw new DateTimeException(
@@ -430,10 +427,10 @@ class Time extends DateTimeImmutable implements Stringable
     {
         $expression  = strtolower(trim($expression));
         $timezone ??= Env::get('app.timezone', self::UTC_TIMEZONE);
-        $timezone = self::timezone($timezone);
+        $timezone = self::newTimezone($timezone);
 
         if ($expression === 'just now') {
-            return (new self('now', $timezone))->setTimezone($timezone);
+            return new self(null, $timezone);
         }
 
         $parts = explode(' ', $expression, 3);
@@ -464,10 +461,8 @@ class Time extends DateTimeImmutable implements Stringable
             $quantity *= 10;
         }
 
-        $datetime = new self('now', $timezone);
-
-        return $datetime->sub(new DateInterval(sprintf(
-            $intervals[$unit], 
+        return (new self(null, $timezone))->sub(new DateInterval(sprintf(
+            $intervals[$unit],
             $quantity
         )));
     }
@@ -513,19 +508,20 @@ class Time extends DateTimeImmutable implements Stringable
      * @throws DateTimeException If failed to create date.
      */
     public static function UTC(DateTimeInterface|string|null $datetime = null): DateTimeImmutable
-    {
-        $utc = new DateTimeZone(self::UTC_TIMEZONE);
-        $datetime ??= 'now';
-
-        if (is_string($datetime)) {
-            $datetime = new self($datetime, $utc);
-        }
+{
+        $utc = self::timezone(self::UTC_TIMEZONE);
+        $datetime ??= new self();
 
         if ($datetime instanceof DateTimeImmutable) {
             return $datetime->setTimezone($utc);
         }
 
-        return $datetime;
+        if (is_string($datetime)) {
+            $datetime = new DateTimeImmutable($datetime, $utc);
+        }
+
+        return DateTimeImmutable::createFromInterface($datetime)
+            ->setTimezone($utc);
     }
 
     /**
@@ -547,7 +543,7 @@ class Time extends DateTimeImmutable implements Stringable
     ): string|bool 
     {
         if (is_numeric($datetime)) {
-            $datetime = self::fromTimestamp($datetime, $timezone);
+            $datetime = self::fromTimestamp((int) $datetime, $timezone);
         }
 
         if (is_string($datetime)) {
@@ -571,6 +567,7 @@ class Time extends DateTimeImmutable implements Stringable
      * @return bool True if $minutes or more have passed, false otherwise.
      * @throws DateTimeException If the datetime cannot be resolved to a valid timestamp.
      */
+
     public static function passed(
         DateTimeImmutable|string|int $datetime,
         int $minutes,
@@ -595,9 +592,13 @@ class Time extends DateTimeImmutable implements Stringable
             );
         }
 
-        $interval = self::now($timezone)
-            ->diff($datetime);
-        $difference = $interval->days * 24 * 60 + $interval->h * 60 + $interval->i;
+        $interval = self::now($timezone)->diff($datetime);
+
+        if ($interval->invert) {
+            return false;
+        }
+
+        $difference = $interval->days * 1440 + $interval->h * 60 + $interval->i;
 
         return $difference >= $minutes;
     }
@@ -845,20 +846,20 @@ class Time extends DateTimeImmutable implements Stringable
      * Each inner array is a week (Sunday–Saturday). The grid may include days from the
      * previous and next months to complete the first and last weeks.
      *
-     * @param string|null $month Numeric month (1–12); defaults to the current month.
-     * @param string|null $year Four-digit year; defaults to the current year.
+     * @param int|null $month Numeric month (1–12); defaults to the current month.
+     * @param int|null $year Four-digit year; defaults to the current year.
      * @param DateTimeZone|string|null $timezone Optional timezone.
      *
      * @return array<int,array<int,int>> Array of weeks, each containing 7 Unix timestamps.
      */
     public static function calendar(
-        ?string $month = null,
-        ?string $year  = null,
+        ?int $month = null,
+        ?int $year  = null,
         DateTimeZone|string|null $timezone = null
     ): array 
     {
-        $month ??= date('n');
-        $year  ??= date('Y');
+        $month = (int) ($month ?? date('n'));
+        $year = (int) ($year ?? date('Y'));
 
         $firstDay = (new self("{$year}-{$month}-01", $timezone))
             ->setTime(0, 0, 0);
@@ -1202,7 +1203,7 @@ class Time extends DateTimeImmutable implements Stringable
      */
     public function toUTC(): self
     {
-        return $this->setTimezone(new DateTimeZone(self::UTC_TIMEZONE));
+        return $this->setTimezone(self::timezone(self::UTC_TIMEZONE));
     }
 
     /**
@@ -1606,11 +1607,24 @@ class Time extends DateTimeImmutable implements Stringable
      */
     public function __wakeup(): void
     {
-        $this->timezone = new DateTimeZone(
+        $this->timezone = self::newTimezone(
             $this->getTimezoneName() ?: Env::get('app.timezone', self::UTC_TIMEZONE)
         );
 
         parent::__construct('now', $this->timezone);
+    }
+
+    /**
+     * Normalizes a timezone value to a DateTimeZone instance.
+     *
+     * @param DateTimeZone|string|null $timezone
+     * @return DateTimeZone|null
+     */
+    private static function newTimezone(DateTimeZone|string|null $timezone): ?DateTimeZone
+    {
+        return ($timezone === null) 
+            ? null 
+            : self::timezone($timezone);
     }
 
     /**

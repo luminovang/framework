@@ -1,7 +1,7 @@
 <?php 
 declare(strict_types=1);
 /**
- * Luminova Framework
+ * Luminova Framework PHP template Layout engine.
  *
  * @package Luminova
  * @author Ujah Chigozie Peter
@@ -20,15 +20,15 @@ use Luminova\Exceptions\RuntimeException;
 use Luminova\Exceptions\BadMethodCallException;
 
 /**
- * Layout
+ * PHP template Layout engine.
  *
  * Responsible for layout composition: sections, nesting, template selection and rendering.
  * 
  * @property self $layout Instance layout object, to allow access to protected methods.
- * @property \Luminova\Foundation\Core\Application $app Instance of Application class object (e.g, $this->app->appMethod()).
+ * @property \Luminova\Foundation\Core\AbstractApplication $app Instance of Application class object (e.g, $this->app->appMethod()).
  * 
  * @mixin \Luminova\Template\View Instance of view class object (e.g, $this->getOptions()).
- * @mixin \Luminova\Foundation\Core\Application Instance of Application class object (e.g, $this->app->appMethod()).
+ * @mixin \Luminova\Foundation\Core\AbstractApplication Instance of Application class object (e.g, $this->app->appMethod()).
  */
 final class Layout implements Stringable
 {

@@ -263,20 +263,60 @@ class Header implements LazyObjectInterface, Countable
     /**
      * Get default response headers.
      *
-     * @return array<string,string> Return the defined default headers.
+     * @param ?string $contentType The response content type, or null to omit it.
+     *
+     * @return array<string,string> Returns the default response headers.
      */
-    public static function getDefault(): array
+    public static function getDefault(?string $contentType = 'text/html'): array
     {
-        return [
-            'Vary'              => 'Accept-Encoding',
-            'Content-Type'      => 'text/html',
-            'Cache-Control'     => Env::get('default.cache.control', 'no-store, max-age=0, no-cache'),
-            'Content-Language'  => Env::get('app.locale', 'en'), 
-            'X-Frame-Options'   => 'SAMEORIGIN',
-            'Referrer-Policy'   => 'strict-origin-when-cross-origin',
-            'X-Powered-By'      => Luminova::copyright(),
+        $headers = [
+            'Vary'                   => 'Accept-Encoding',
+            'Cache-Control'          => Env::get(
+                'default.cache.control',
+                'no-store, max-age=0, no-cache'
+            ),
+            'Content-Language'       => Env::get('app.locale', 'en'),
+            'X-Frame-Options'        => 'SAMEORIGIN',
+            'Referrer-Policy'        => 'strict-origin-when-cross-origin',
             'X-Content-Type-Options' => 'nosniff',
         ];
+
+        if ($contentType !== null && $contentType !== '') {
+            $headers['Content-Type'] = $contentType;
+        }
+
+        if (self::isSecure()) {
+            $headers['Strict-Transport-Security'] = 'max-age=31536000';
+        }
+
+        return $headers;
+    }
+
+    /**
+     * Returns HTTP headers that prevent clients and intermediary caches
+     * from storing or reusing the response.
+     *
+     * @param ?string $contentType The response content type, or null to omit it.
+     * @param string|int|null $retry Optional value for Retry-After header.
+     *
+     * @return array<string,string> Returns the no-cache response headers.
+     */
+    public static function getNoCacheHeaders(
+        ?string $contentType = null, 
+        ?int $retry = null
+    ): array
+    {
+        $headers = array_replace(self::getDefault($contentType), [
+            'Cache-Control' => 'no-cache, no-store, must-revalidate, max-age=0',
+            'Pragma'        => 'no-cache',
+            'Expires'       => 'Tue, 01 Jan 2000 00:00:00 GMT',
+        ]);
+
+        if($retry !== null && $retry !== ''){
+            $headers['Retry-After'] = $retry;
+        }
+
+        return $headers;
     }
 
     /**
@@ -298,31 +338,34 @@ class Header implements LazyObjectInterface, Countable
         string|int|null $retry = null
     ): void 
     {
-        self::sendErrorHeaders($status, [
-            'Cache-Control' => 'no-cache, no-store, must-revalidate',
-            'Expires'       => '0',
-            'Content-Type'  => $contentType ?? 'text/html'
-        ], $retry);
+        self::send(
+            headers:     self::getNoCacheHeaders($contentType ?? 'text/html', $retry), 
+            ifNotSent:   true, 
+            charset:     false,
+            status:      $status, 
+            enforceCors: false
+        );
     }
 
     /**
-     * Send a 204 (No Content) response with standard no-cache headers.
+     * Sends a 204 (No Content) response with no-cache headers.
      *
-     * Removes any buffered output and sends headers required for an empty response,
-     * optionally including a `Retry-After` header.
+     * Removes the content-related headers and optionally includes
+     * a `Retry-After` header.
      *
      * @param string|int|null $retry Optional `Retry-After` header value.
      *
      * @return void
      */
-    public static function sendNoContentHeaders(string|int|null $retry = null): void 
+    public static function sendNoContentHeaders(string|int|null $retry = null): void
     {
-        header_remove('Content-Type'); 
-        self::sendErrorHeaders(204, [
-            'Cache-Control'          => 'no-cache, no-store, must-revalidate',
-            'Content-Length'         => '0',
-            'X-Content-Type-Options' => 'nosniff',
-        ], $retry);
+        self::send(
+            headers:     self::getNoCacheHeaders(retry: $retry), 
+            ifNotSent:   true, 
+            charset:     false,
+            status:      204, 
+            enforceCors: false
+        );
     }
 
     /**
@@ -348,7 +391,7 @@ class Header implements LazyObjectInterface, Countable
             );
         }
 
-        return self::normalizeHeaders($headers, true, false);
+        return self::forEachHeader($headers, true, false);
     }
 
     /**
@@ -398,7 +441,15 @@ class Header implements LazyObjectInterface, Countable
             // NO_CONTENT, RESET_CONTENT, NOT_MODIFIED
             // RFC-compliant: no entity headers for responses without body
             if (HttpStatus::isNoContent($status)) {
-                unset($headers['Content-Type'], $headers['Content-Length']);
+                unset(
+                    $headers['Content-Type'], 
+                    $headers['Content-Length'],
+                    $headers['Content-Language']
+                );
+
+                header_remove('Content-Type');
+                header_remove('Content-Length');
+                header_remove('Content-Language');
             }
 
             http_status_header($status);
@@ -406,7 +457,7 @@ class Header implements LazyObjectInterface, Countable
 
         $xPowered = (bool) Env::get('x.powered', true);
 
-        self::normalizeHeaders(
+        self::forEachHeader(
             $headers, 
             $charset, 
             isSend: true,
@@ -703,7 +754,10 @@ class Header implements LazyObjectInterface, Countable
         bool $terminateOnFailure = true
     ): bool 
     {
-        $origin = self::findOriginDomain();
+        $origin = self::findOriginDomain(
+            rejectEmptyOrigin: Runtime::isProduction() 
+                && Security::$forbidEmptyOrigin
+        );
 
         if ($origin === null) {
             self::removeCorsHeaders($headers);
@@ -734,11 +788,10 @@ class Header implements LazyObjectInterface, Countable
             return false;
         }
 
-        // Credentials cannot be combined with wildcard origin.
+        $headers['Access-Control-Allow-Origin'] = $origin;
         $headers['Access-Control-Allow-Credentials'] = ($origin !== '*' && Security::$allowCredentials) 
             ? 'true' 
             : 'false';
-        $headers['Access-Control-Allow-Origin'] = $origin;
 
         if ($origin !== '*') {
             $headers['Vary'] = isset($headers['Vary'])
@@ -782,7 +835,27 @@ class Header implements LazyObjectInterface, Countable
     }
 
     /**
-     * Normalize and optionally send HTTP headers.
+     * Undocumented function
+     *
+     * @return bool
+     */
+    private static function isSecure(): bool
+    {
+        $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+
+        if ($https !== '' && $https !== 'off' && $https !== '0') {
+            return true;
+        }
+
+        if (strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https') {
+            return true;
+        }
+
+        return (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+    }
+
+    /**
+     * Resolve or normalize and optionally send HTTP headers.
      *
      * Removes invalid headers, applies framework default headers, optionally adds
      * the `X-Powered-By` header, and appends the configured charset to
@@ -799,19 +872,20 @@ class Header implements LazyObjectInterface, Countable
      * @return array<string,string> Normalized headers when `$isSend` is false,
      *                              otherwise an empty array.
      */
-    private static function normalizeHeaders(
+    private static function forEachHeader(
         array $headers, 
         bool $withCharset = false, 
         bool $isSend = true,
         bool $xPowered = false
     ): array 
     {
-        $charset = $withCharset
-            ? Env::get('app.charset', 'utf-8')
-            : null;
-
         if (isset($headers['X-System-Default-Headers'])) {
-            $headers = array_replace(self::getDefault(), $headers);
+            $headers = array_replace(
+                self::getDefault(), 
+                $headers
+            );
+
+            unset($headers['X-System-Default-Headers']);
         }
 
         if ($xPowered) {
@@ -820,20 +894,23 @@ class Header implements LazyObjectInterface, Countable
             unset($headers['X-Powered-By']);
         }
 
-        unset($headers['X-System-Default-Headers']);
-
         if($withCharset){
             $type = $headers['Content-Type'] 
                 ?? $headers['content-type'] 
                 ?? null;
 
-            if($type !== null && !str_contains(strtolower((string) $type), 'charset=')){
+            if(
+                $type !== null 
+                && $type !== '' 
+                && !str_contains(strtolower((string) $type), 'charset=')
+            ){
                 $charset =  Env::get('app.charset', 'utf-8');
                 $headers['Content-Type'] = "{$type}; charset={$charset}";
             }
         }
 
         $normalized = [];
+        $track = [];
 
         foreach ($headers as $header => $values) {
             if (
@@ -858,7 +935,9 @@ class Header implements LazyObjectInterface, Countable
                 }
 
                 if ($isSend) {
-                    header("{$header}: {$value}");
+                    header("{$header}: {$value}", !isset($track[$header]));
+                    $track[$header] = true;
+                    
                     continue;
                 }
                 
@@ -944,34 +1023,6 @@ class Header implements LazyObjectInterface, Countable
             $headers['Access-Control-Allow-Credentials'],
             $headers['Access-Control-Allow-Methods'],
             $headers['Access-Control-Expose-Headers']
-        );
-    }
-
-    /**
-     * Send HTTP error headers.
-     *
-     * @param int $status HTTP status code to send.
-     * @param array $headers Headers to send.
-     * @param string|int|null $retry Optional value for Retry-After header.
-     *
-     * @return void
-     */
-    private static function sendErrorHeaders(
-        int $status,
-        array $headers, 
-        string|int|null $retry = null
-    ): void 
-    {
-        if($retry !== null){
-            $headers['Retry-After'] = $retry;
-        }
-
-        self::send(
-            headers:     $headers, 
-            ifNotSent:   true, 
-            charset:     false,
-            status:      $status, 
-            enforceCors: false
         );
     }
 }

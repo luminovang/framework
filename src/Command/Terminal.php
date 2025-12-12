@@ -812,7 +812,10 @@ final class Terminal
         if($options !== []){
             foreach($options as $color => $text){
                 $textOptions[] = $text;
-                $placeholder .= ($isColor ? Color::style($text, $color) : $text) . ', ';
+                $placeholder .= (($isColor && is_string($color))
+                    ? Color::style($text, $color) 
+                    : $text
+                ) . ', ';
             }
 
             $placeholder = '[' . rtrim($placeholder, ', ') . ']';
@@ -1098,10 +1101,15 @@ final class Terminal
     public static function read(string $default = '', bool $eof = true, bool $newStream = false): string
     {
         if (!$eof) {
-            return self::input(default: $default, newStream: $newStream);
+            return self::input(
+                default: $default, 
+                newStream: $newStream
+            );
         }
 
-        $handle = $newStream ? @fopen(self::STDPATH['STDIN'], 'rb') : STDIN;
+        $handle = $newStream 
+            ? @fopen(self::STDPATH['STDIN'], 'rb') 
+            : STDIN;
 
         if (!$handle) {
             return $default;
@@ -1208,29 +1216,30 @@ final class Terminal
 
         return (string) $value;
     }
-
+    
     /**
-     * Generate and print a formatted table structure to the console.
+     * Generate a formatted table from associative array rows.
      *
-     * Each row is an associative array where the keys match the column headers.
-     * Supports optional text coloring for headers, body, and borders, as well as controlling
-     * whether borders are shown and whether newlines within cells are retained.
+     * Column headers are automatically derived from the keys of the first row.
+     * Each subsequent row must use matching keys to populate the corresponding
+     * columns. Cell content is automatically wrapped to fit the calculated column
+     * widths.
      *
-     * @param array<int,string> $headers Column headers for the table.
-     * @param array<int,array<string,string>> $rows Table rows where each row is an associative array 
-     *          with keys matching headers.
+     * Supports optional text colors for headers, body, 
+     * and borders, controlling row separators, and preserving line breaks within cell content.
+     *
+     * @param array<int,array<string, string>> $data Table data, where each row is an associative array of column names and cell values.
      * @param string|null $foreground Optional text color for table body (default: null).
-     * @param string|null $headerColor Optional text color for table headers (default: null).
+     * @param string|null $headerColor Optional text color for column headers (default: null).
      * @param string|null $borderColor Optional text color for table borders (default: null).
-     * @param bool $border Whether to display borders between rows and columns (default: true).
-     * @param bool $shouldRetainNewlines Whether to keep newlines inside cells (default: false).
+     * @param bool $tableBorder Whether to display separators between data rows (default: true).
+     * @param bool $shouldRetainNewlines Whether to preserve line breaks within cell content instead of joining wrapped lines (default: false).
      *
      * @return string Returns the formatted table as a string, ready for console output.
      *
      * @example - Simple table:
      * ```php
      * Terminal::print(Terminal::table(
-     *     ['Name', 'Email'],
      *     [
      *         ['Name' => 'Peter', 'Email' => 'peter@example.com'],
      *         ['Name' => 'Hana', 'Email' => 'hana@example.com']
@@ -1238,40 +1247,75 @@ final class Terminal
      * ));
      * ```
      *
-     * @example - Colored table with no borders:
+     * @example - Colored table without row separators:
      * ```php
      * Terminal::print(Terminal::table(
-     *     ['Name', 'Email'],
      *     [
      *         ['Name' => 'Alice', 'Email' => 'alice@example.com'],
      *         ['Name' => 'Bob', 'Email' => 'bob@example.com']
      *     ],
      *     foreground: 'cyan',
      *     headerColor: 'yellow',
-     *     border: false
+     *     tableBorder: false
      * ));
      * ```
      */
     public static function table(
-        array $headers, 
-        array $rows, 
+        array $data, 
         ?string $foreground = null,
         ?string $headerColor = null, 
         ?string $borderColor = null,
-        bool $border = true,
+        bool $tableBorder = true,
         bool $shouldRetainNewlines = false
     ): string
     {
-        $widths = self::getTableHeaderWidths($headers, $rows);
-        $heights = self::getTableHeaderHeights($headers, $rows, $widths, $shouldRetainNewlines);
-        $verticalBorder = Color::style(self::getTableCorner('vertical'), $borderColor);
+        if($data === []){
+            return '';
+        }
 
-        $table = '';
-        $table .= self::tBorder($widths, 'topLeft', 'topConnector', 'topRight', $borderColor);
-        $table .= self::trow($headers, $widths, $headerColor ?? $foreground, $verticalBorder, true);
-        $table .= self::tBorder($widths, 'leftConnector', 'crossings', 'rightConnector', $borderColor);
+        $headers = array_keys($data[0] ?? []);
 
-        foreach ($rows as $index => $row) {
+        if($headers === []){
+            return '';
+        }
+
+        $widths = self::getTableHeaderWidths($headers, $data);
+        $heights = self::getTableHeaderHeights(
+            $headers, 
+            $data, 
+            $widths, 
+            $shouldRetainNewlines
+        );
+        
+        $verticalBorder = Color::style(
+            self::getTableCorner('vertical'), 
+            $borderColor
+        );
+
+        $table = self::tBorder(
+            $widths, 
+            'topLeft', 
+            'topConnector', 
+            'topRight', 
+            $borderColor
+        );
+
+        $table .= self::trow(
+            $headers, 
+            $widths, 
+            $headerColor ?? $foreground, 
+            $verticalBorder, 
+            true
+        );
+        $table .= self::tBorder(
+            $widths, 
+            'leftConnector', 
+            'crossings', 
+            'rightConnector', 
+            $borderColor
+        );
+
+        foreach ($data as $index => $row) {
             $height = $heights[$index];
             $lines = array_map(
                 fn($header) => Text::lines(Text::wrap(
@@ -1288,11 +1332,15 @@ final class Terminal
                     $value = $lines[$i] ?? [];
                     $hWidth = $widths[$i];
 
-                    $tRow = ' ' . Color::style(str_pad(
-                        $shouldRetainNewlines ? ($value[$lIdx] ?? '') : implode(' ', $value),
-                        $hWidth
-                    ), 
-                    $foreground);
+                    $tRow = ' ' . Color::style(
+                        str_pad(
+                            $shouldRetainNewlines 
+                                ? ($value[$lIdx] ?? '') 
+                                : implode(' ', $value),
+                            $hWidth
+                        ), 
+                        $foreground
+                    );
 
                     $width = Text::strlen($tRow);
 
@@ -1307,7 +1355,7 @@ final class Terminal
                 $table .= $tData . PHP_EOL;
             }
     
-            if ($border && $index < count($rows) - 1) {
+            if ($tableBorder && $index < count($data) - 1) {
                 $table .= self::tBorder(
                     $widths, 
                     'leftConnector', 
@@ -1428,7 +1476,6 @@ final class Terminal
     public static function about(): void 
     {
         self::writeln(self::table(
-            ['Name', 'Value'], 
             self::getSystemInfo()
         ));
     }
@@ -2187,10 +2234,12 @@ final class Terminal
             return self::$paths[$key];
         }
 
-        $php = defined('PHP_BINARY') ? PHP_BINARY : null;
+         if ($version === null && Runtime::isCommand()) {
+            $php = defined('PHP_BINARY') ? PHP_BINARY : null;
 
-        if ($php && Runtime::isCommand()) {
-            return self::$paths[$key] = $php;
+            if ($php) {
+                return self::$paths[$key] = $php;
+            }
         }
 
         $php = $version 
@@ -2957,8 +3006,11 @@ final class Terminal
         $term = strtolower(getenv('TERM_PROGRAM') ?: (getenv('TERM') ?: ''));
 
         if ($term) {
-            return $macResult = in_array($term, ['hyper', 'apple_terminal', 'xterm-256color']) || 
-                ($term === 'iterm' && version_compare((string) getenv('TERM_PROGRAM_VERSION'), '3.4', '>='));
+            return $macResult = in_array($term, ['hyper', 'apple_terminal', 'xterm-256color']) 
+            || (
+                $term === 'iterm' 
+                && version_compare((string) getenv('TERM_PROGRAM_VERSION'), '3.4', '>=')
+            );
         }
 
         return $macResult = false;
@@ -3517,11 +3569,12 @@ final class Terminal
     public static function readPidPipe(mixed $source, float $timeout = 2.0): ?int
     {
         if (is_string($source)) {
+            $file = $source;
             $source = @fopen($source, 'rb');
 
-            if (!$source) {
-                if (is_file($source)) {
-                    return (int) trim(file_get_contents($source));
+            if ($source === false) {
+                if (is_file($file)) {
+                    return (int) trim(file_get_contents($file));
                 }
 
                 return null;
@@ -3810,20 +3863,26 @@ final class Terminal
      * and the content in each row. The width is determined by the largest visual
      * length of any value in that column.
      *
-     * @param array $headers The list of column headers.
-     * @param array $rows The rows of table data, where each row is an associative array.
+     * @param string[] $headers The list of column headers.
+     * @param array<int,array<string,string>> $rows The rows of table data, where each row is an associative array.
      *
      * @return array An array of maximum widths for each header, in the same order as $headers.
      */
     private static function getTableHeaderWidths(array $headers, array $rows): array 
     {
-        return array_map(
-            fn($header) => max(
-                Text::largest($header)[1], 
-                max(array_map(fn($value) => Text::largest($value)[1], array_column($rows, $header)))
-            ), 
-            $headers
-        );
+        $widths = [];
+
+        foreach ($headers as $header) {
+            $width = Text::largest((string) $header)[1];
+
+            foreach ($rows as $row) {
+                $width = max($width, Text::largest((string) ($row[$header] ?? ''))[1]);
+            }
+
+            $widths[] = $width;
+        }
+
+        return $widths;
     }
 
     /**
@@ -3838,20 +3897,31 @@ final class Terminal
      * @return array An array of heights (line counts) for each row.
      */
     private static function getTableHeaderHeights(
-        array $headers, 
-        array $rows, 
+        array $headers,
+        array $rows,
         array $widths,
         bool $isRetainNewline
     ): array 
     {
-        return array_map(
-            fn($row) => max(array_map(fn($header) => Text::height(
-                $isRetainNewline 
-                    ? Text::wrap($row[$header], $widths[array_search($header, $headers)]) 
-                    : $row[$header]
-            ), $headers)),
-            $rows
-        );
+        $heights = [];
+
+        foreach ($rows as $row) {
+            $height = 0;
+
+            foreach ($headers as $index => $header) {
+                $value = (string) ($row[$header] ?? '');
+
+                if ($isRetainNewline) {
+                    $value = Text::wrap($value, $widths[$index]);
+                }
+
+                $height = max($height, Text::height($value));
+            }
+
+            $heights[] = $height;
+        }
+
+        return $heights;
     }
 
     /**

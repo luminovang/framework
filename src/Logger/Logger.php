@@ -716,11 +716,13 @@ final class Logger
      */
     private static function getRemoteDestination(string $to): string
     {
-        return Env::get('logger.mail.logs')
+        $result = Env::get('logger.mail.logs')
             ?: Env::get('logger.remote.logs')
             ?: Env::get('logger.slack.webhook')
             ?: Env::get('logger.telegram.bot.chat.id')
             ?: $to;
+
+        return (string) $result;
     }
 
     /**

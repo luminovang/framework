@@ -12,7 +12,6 @@ declare(strict_types=1);
 namespace Luminova\Time;
 
 use \DateTimeZone;
-use \DateInterval;
 use Luminova\Time\Time;
 use Luminova\Exceptions\InvalidArgumentException;
 
@@ -30,20 +29,22 @@ class Task
      * > This utility function is useful for checking business opening and closing hours.
      */
     public static function isOpen(
-        string $openDatetime, 
-        string $closeDatetime, 
-        DateTimeZone|string|null $timezone = 'UTC'
-    ): bool
+        string $openDatetime,
+        string $closeDatetime,
+        DateTimeZone|string|null $timezone = Time::UTC_TIMEZONE
+    ): bool 
     {
+        $timezone = Time::timezone($timezone);
+
         $opening = self::format($openDatetime, $timezone);
         $closing = self::format($closeDatetime, $timezone);
         $nowTime = Time::now($timezone);
 
         if ($closing <= $opening) {
-            $closing = $closing->add(new DateInterval('P1D'));
+            $closing = $closing->modify('+1 day');
         }
 
-        return ($nowTime > $opening && $nowTime >= $closing);
+        return $nowTime >= $opening && $nowTime < $closing;
     }
 
     /**
@@ -121,17 +122,25 @@ class Task
      * 
      * > This method is useful to check and send notification days before subscription expiration.
      */
-    public static function before(string $datetime, int $days = 2, DateTimeZone|string|null $timezone = 'UTC'): bool
+    public static function before(
+        string $datetime,
+        int $days = 2,
+        DateTimeZone|string|null $timezone = Time::UTC_TIMEZONE
+    ): bool 
     {
-        if($days < 1){
-            throw new InvalidArgumentException('Days must be greater than 0 and non-negative integer.');
+        if ($days < 1) {
+            throw new InvalidArgumentException(
+                'Days must be greater than 0.'
+            );
         }
 
+        $timezone = Time::timezone($timezone);
+
         $nowTime = Time::now($timezone);
-        $expires = self::format($datetime,  $timezone);
+        $expires = self::format($datetime, $timezone);
         $threshold = $expires->modify("-{$days} days");
 
-        return ($nowTime >= $threshold);
+        return $nowTime >= $threshold && $nowTime < $expires;
     }
 
     /**

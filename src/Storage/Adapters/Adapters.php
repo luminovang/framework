@@ -49,6 +49,13 @@ use \League\Flysystem\ZipArchive\FilesystemZipArchiveProvider as ZipClient;
 class Adapters
 {
     /**
+    * Default storage adapter.
+    *
+    * @var string DEFAULT
+    */
+    public final const DEFAULT = 'default';
+
+    /**
      * Local filesystem storage.
      * Used for saving files on the local server.
      */

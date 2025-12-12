@@ -9,25 +9,26 @@ declare(strict_types=1);
  * @license See LICENSE file
  * @link https://luminova.ng
  */
+use Luminova\Runtime;
 use Luminova\Exceptions\ErrorCode;
 use Luminova\Foundation\Error\Error;
 use Luminova\Exceptions\LuminovaException;
 use function Luminova\Funcs\{href, display_path};
-use const SHOW_DEBUG_BACKTRACE;
 
 /**
  * @var LuminovaException|Throwable|null $error
+ * @var int $status
  * @var string $title
+ * @var string|null $description
  */
-$name = null;
-$message = $error->getMessage();
+$message = Runtime::isProduction() 
+    ? Error::sanitize($error->getMessage())
+    : $error->getMessage();
 
-if($error instanceof LuminovaException){
-    $name = $error->getName();
-    $message = $error->getDescription();
-}
+$name = ($error instanceof LuminovaException) 
+    ? $error->getName()
+    : ErrorCode::getName($error->getCode());
 
-$name ??= ErrorCode::getName($error->getCode());
 $searchable = urlencode($message . ' PHP Luminova Framework');
 ?>
 <!doctype html>
@@ -37,8 +38,16 @@ $searchable = urlencode($message . ' PHP Luminova Framework');
     <meta name="robots" content="noindex">
     <meta http-equiv="Cache-Control" content="no-store, max-age=0, no-cache"/>
     <link rel="shortcut icon" type="image/png" href="<?= href('favicon.png');?>">
-    <title>Template Error - <?= htmlspecialchars($name, ENT_QUOTES) ?></title>
-    <style> <?= preg_replace('#[\r\n\t ]+#', ' ', file_get_contents(__DIR__ . '/css/debug.css')) ?> </style>
+    <title>
+        <?= $title ?? 'Template Error';?> - <?= htmlspecialchars($name, ENT_QUOTES); ?>
+    </title>
+    <style> 
+        <?= preg_replace(
+            '#[\r\n\t ]+#', 
+            ' ', 
+            file_get_contents(__DIR__ . '/css/debug.css')
+        ) ?> 
+    </style>
     <script>function toggle(id){ event.preventDefault(); var element=document.getElementById(id); if (element.style.display==="none"){ element.style.display="block";} else{ element.style.display="none";}} </script>
 </head>
 <body>
@@ -46,7 +55,12 @@ $searchable = urlencode($message . ' PHP Luminova Framework');
         <div class="container mt-4 <?= SHOW_DEBUG_BACKTRACE ?: 'main-container';?>">
             <h1>
                 <?= htmlspecialchars($name, ENT_QUOTES); ?> #<?= $error->getCode(); ?>
-                <span class="subtitle"><?= $title ? htmlspecialchars("($title)", ENT_QUOTES) : ''; ?></span>
+                <span class="subtitle">
+                    <?= htmlspecialchars(
+                        (string) ($description ?? $title ?? $status), 
+                        ENT_QUOTES
+                    )?>
+                </span>
             </h1>
             <p><?= nl2br(Error::prettify(rtrim($message, '.'))) ?>. Thrown in file: <?= display_path($error->getFile());?> on line: <?= $error->getLine();?></p>
             <p class="mt-2">
@@ -58,7 +72,10 @@ $searchable = urlencode($message . ' PHP Luminova Framework');
     </div>
 
     <?php 
-    if (SHOW_DEBUG_BACKTRACE) : 
+    if (
+        Runtime::getConstantValue('PRODUCTION') === false
+        && Runtime::getConstantValue('SHOW_DEBUG_BACKTRACE') === true
+    ) : 
         include_once __DIR__ . '/func/tracer.php';
         __show_html_debug_tracer(
             ($error instanceof LuminovaException) 
@@ -74,7 +91,7 @@ $searchable = urlencode($message . ' PHP Luminova Framework');
             <p>
                 Displayed at <?= date('H:i:sA') ?> &mdash;
                 Luminova: <?= \Luminova\Luminova::VERSION ?> &mdash;
-                Environment: <?= ENVIRONMENT ?>
+                Environment: <?= Runtime::getConstantValue('ENVIRONMENT', 'development'); ?>
             </p>
         </div>
     </div>

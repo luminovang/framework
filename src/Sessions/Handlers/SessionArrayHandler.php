@@ -14,14 +14,14 @@ namespace Luminova\Sessions\Handlers;
 
 use Luminova\Luminova;
 use \ReturnTypeWillChange;
-use Luminova\Base\SessionHandler;
+use Luminova\Base\AbstractSessionHandler;
 use Luminova\Exceptions\RuntimeException;
 use Luminova\Security\Encryption\Crypter;
 
 /**
  * Custom Array Handler for session management with optional encryption support.
  */
-class SessionArrayHandler extends SessionHandler
+class SessionArrayHandler extends AbstractSessionHandler
 {
     /**
      * Array storage. 

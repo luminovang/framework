@@ -732,7 +732,6 @@ final class Mime
      * @param string|null $magicDatabase Optional path to a MIME magic database file.
      * 
      * @return string|null Returns the guessed MIME type, or null if it cannot be determined.
-     * @throws InvalidArgumentException If the source type is invalid.
      * 
      * @see self::database() For loading custom MIME databases.
      * 
@@ -760,7 +759,9 @@ final class Mime
      */
     public static function guess(mixed $source, ?string $magicDatabase = null): ?string
     {
-        self::assertSource($source);
+        if (is_array($source) || is_object($source)) {
+            return 'application/json';
+        }
 
         if ($source === '') {
             return 'application/octet-stream';
@@ -770,6 +771,16 @@ final class Mime
             self::initFinfo($magicDatabase);
 
             return self::guessFromResource($source);
+        }
+
+        if (!is_string($source)) {
+            return 'application/octet-stream';
+        }
+
+        $source = trim($source);
+
+        if ($source === '') {
+            return 'text/plain';
         }
 
         if (is_file($source)) {

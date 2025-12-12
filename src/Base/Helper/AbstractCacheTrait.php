@@ -25,7 +25,10 @@ use Luminova\Storage\Stream;
 use Luminova\Exceptions\ErrorCode;
 use Luminova\Exceptions\{CacheException, LuminovaException, InvalidArgumentException};
 
-trait CacheTrait
+/**
+ * @mixin \Luminova\Base\AbstractCache
+ */
+trait AbstractCacheTrait
 {
     /**
      * XXH3-hashed cache storage name used as the key namespace.

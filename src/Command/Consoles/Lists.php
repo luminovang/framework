@@ -11,13 +11,13 @@ declare(strict_types=1);
  */
 namespace Luminova\Command\Consoles;
 
-use Luminova\Base\Console;
 use Luminova\Command\Terminal;
 use Luminova\Command\Utils\Text;
 use Luminova\Command\Utils\Color;
 use Luminova\Command\Consoles\Commands;
+use Luminova\Base\Cli\AbstractConsole;
 
-class Lists extends Console 
+class Lists extends AbstractConsole 
 {
     /**
      * {@inheritdoc}

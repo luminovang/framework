@@ -519,6 +519,7 @@ class Novio implements ClientInterface
         $reasonPhrase = '';
 
         $phrase = $headers['X-Response-Protocol-Status-Phrase'][0] ?? null;
+        
         if ($phrase && preg_match('#HTTP/(\d\.\d)\s+(\d+)\s+(.+)#', $phrase, $matches)) {
             $httpVersion = $httpVersion ?: $matches[1];
             $statusCode = $statusCode ?: (int) $matches[2];
@@ -1600,8 +1601,8 @@ class Novio implements ClientInterface
             $head = strtolower($key);
             
             if(
-                (($head === 'x-powered-by' || $head === 'user-agent') && $value === false) || 
-                Network::SKIP_HEADER === $value
+                (($head === 'x-powered-by' || $head === 'user-agent') && $value === false) 
+                || Network::SKIP_HEADER === $value
             ){
                 continue;
             }
@@ -1687,6 +1688,11 @@ class Novio implements ClientInterface
             default => ['Request error', RequestException::class],
         };
 
-        throw new $exception[1](sprintf('%s: %s (code: %d)', $exception[0], $error, $code));
+        throw new $exception[1](sprintf(
+            '%s: %s (code: %d)', 
+            $exception[0], 
+            $error, 
+            $code
+        ));
     }
 }
