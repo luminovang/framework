@@ -23,7 +23,7 @@ Luminova is a modular PHP framework for web applications, APIs, and command-line
 
 ### Requirements  
 
-The package requires PHP 8.1 or later and the `json` and `mbstring` extensions. See [System Requirements](https://luminova.ng/docs/3.9.5/introduction/requirements) for dependencies needed by specific drivers and integrations.
+The package requires PHP 8.1 or later and the `json` and `mbstring` extensions. See [System Requirements](https://luminova.ng/docs/0.0.0/introduction/requirements) for dependencies needed by specific drivers and integrations.
 
 
 ---

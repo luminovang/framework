@@ -44,7 +44,7 @@ final class Luminova
      * 
      * @var string VERSION
      */
-    public const VERSION = '3.9.5';
+    public const VERSION = '3.9.6';
 
     /**
      * Framework version name.
