@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>PHP Luminova</strong>
+  <strong>PHP Luminova Framework</strong>
   <br>
   A fast and lightweight PHP Framework.
 </p>
@@ -16,77 +16,64 @@
 [![Total Downloads](https://img.shields.io/packagist/dt/luminovang/framework.svg)](https://packagist.org/search/?tags=php%20luminova)
 ![Endpoint Badge](https://img.shields.io/endpoint?url=https%3A%2F%2Fluminova.ng%2Fdownloads)
 
+# Overview
 
-# PHP Luminova Framework
+Luminova is a modular PHP framework for web applications, APIs, and command-line tools. This repository contains the core Composer package, `luminovang/framework`. The [application scaffold](https://github.com/luminovang/luminova) provides a ready-to-run project with configuration, web and CLI entry points, and application examples.
 
-Luminova is a modern, lightweight, and modular PHP 8+ framework that brings simplicity and power together. Designed with **MVC** and **HMVC** architecture in mind, Luminova offers native PHP templating, support for external engines like Twig and Smarty, and a pragmatic development experience without unnecessary complexity. 
+
+### Requirements  
+
+The package requires PHP 8.1 or later and the `json` and `mbstring` extensions. See [System Requirements](https://luminova.ng/docs/3.9.5/introduction/requirements) for dependencies needed by specific drivers and integrations.
+
 
 ---
 
 ## Installation
 
-**Install via Composer:**
+### Install via Composer Package
 
 ```bash
 composer create-project luminovang/luminova my-project
 ```
 
-Need only the core components for integration or extension?
+This installs the scaffold, framework classes and helpers. 
+
+### Start a new application
+
+Use the scaffold to create a complete Luminova application.
 
 ```bash
-composer install luminovang/framework
+composer create-project luminovang/luminova my-project
+cd my-project
+php novakit server
 ```
 
-> Use the `luminova` scaffolding if you're building a full application.
+Open the URL printed by Novakit. See [Installation and Setup](https://luminova.ng/docs/0.0.0/introduction/installation) for local development and web server configuration.
 
 ---
 
-## Features at a Glance
+## Framework features
 
-Luminova is minimal where it should be and powerful where it matters:
-
-* Modular MVC/HMVC architecture
-* Attribute-based or callback-style routing
-* Middleware and input validation
-* Smart ORM with caching, sharding, and fallback support
-* Database migrations & seeders
-* CLI command system (via **Novakit**)
-* CRON-ready CLI execution
-* File uploads, private file delivery, CDN support
-* SEO tools: sitemap, schema, OpenGraph
-* Auto-minifying views with syntax highlighting and copy buttons
-* Asset management (local and cloud)
-* PHP, Twig, or Smarty templating
-* Native locale and translation tools
-* REST-friendly API helpers
-* Web push notification helpers
-* Built-in encryption and decryption
-* Session and user login management
-* PHP Fiber Async 
-* Promise resolver
-* Background task queue system
-* Developer-friendly utilities and helper functions
-* ...and growing with every new release
+- MVC and HMVC application structure, with attribute-based and method-based routing for HTTP and CLI.
+- Database query building, models, migrations, and seed data, with PDO and MySQLi drivers.
+- Native PHP views and optional Twig and Smarty integrations.
+- HTTP clients, request validation, sessions, encryption, and file handling.
+- File, Memcached, and Redis caching, database-backed task queues, and filesystem task scheduling.
+- Promise and Fiber utilities, localization, email, notifications, and SEO tooling.
 
 ---
 
-## Documentation & Resources
+## Documentation Reference
 
-* [Official Docs](https://luminova.ng/docs/0.0.0)
-* [GitHub Documentation Repo](https://github.com/luminovang/documentation/)
-* [Luminova Starter Scaffolding](https://github.com/luminovang/luminova)
+- [API reference](https://luminova.ng/docs/0.0.0/introduction/api-reference)
+- [Full Changelog](https://luminova.ng/docs/0.0.0/docs/changelog)
 
----
+## Contributing
 
-## Community & Support
+Report framework issues through [GitHub Issues](https://github.com/luminovang/framework/issues). Include the framework and PHP versions, the relevant driver or integration, and a minimal reproduction. For pull requests, install development dependencies with `composer install` and run `composer analyse` or `composer check` as appropriate for the change.
 
-Found a bug? Want to contribute or request a feature?
-
-* [GitHub Issues](https://github.com/luminovang/framework/issues)
-* [Pull Requests Welcome](https://github.com/luminovang/framework/pulls)
-
----
+Send starter-project changes to the [application scaffold](https://github.com/luminovang/luminova) and documentation changes to the [documentation repository](https://github.com/luminovang/documentation).
 
 ## License
 
-Luminova is open-source software licensed under the [MIT License](LICENSE).
+Luminova is released under the [MIT License](LICENSE).
