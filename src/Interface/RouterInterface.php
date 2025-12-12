@@ -640,9 +640,23 @@ interface RouterInterface
      *
      * @see self::isApiRequest()
      * @see self::isUriPrefix()
+     * @see self::isApiDomain()
      * @see Luminova::apiPrefix()
      */
     public static function isApiPrefix(): bool;
+
+    /**
+     * Check whether the current request uses the configured API domain.
+     *
+     * Compares the current request hostname against the configured
+     * application API domain.
+     *
+     * @return bool Returns true if the current domain matches the API domain.
+     * 
+     * @see self::isApiPrefix()
+     * @see Luminova::apiDomain()
+     */
+    public static function isApiDomain(): bool;
 
     /**
      * Determine whether the current request should be treated as an API request.

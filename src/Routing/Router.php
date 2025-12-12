@@ -736,9 +736,26 @@ final class Router implements RouterInterface
     /**
      * {@inheritdoc}
      */
+    public static function isApiDomain(): bool
+    {
+        $domain = Luminova::apiDomain();
+
+        if ($domain === null) {
+            return false;
+        }
+
+        return strcasecmp(
+            $_SERVER['HTTP_HOST'] ?? '',
+            $domain
+        ) === 0;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
     public static function isApiRequest(?bool $validateAjaxAsApi = null): bool
     {
-        if (self::isApiPrefix()) {
+        if (self::isApiPrefix() || self::isApiDomain()) {
             return true;
         }
 
@@ -806,7 +823,7 @@ final class Router implements RouterInterface
             Luminova::terminate(
                 500, 
                 RouterException::getInformation('invalid.context', $prefix, $prefix),
-                httpOutput: self::isApiPrefix() ? 'json' : 'html'
+                httpOutput: self::isApiRequest() ? 'json' : 'html'
             );
         }
 
@@ -883,7 +900,7 @@ final class Router implements RouterInterface
             }
         }
 
-        $httpOutput ??= self::isApiPrefix() ? 'json' : 'html';
+        $httpOutput ??= self::isApiRequest() ? 'json' : 'html';
 
         Luminova::terminate(
             $status,
@@ -914,7 +931,7 @@ final class Router implements RouterInterface
                         . "- No custom error handler is registered for this controller, URL or its prefix.\n"
                         . "- Check the controller's prefix pattern to ensure it does not exclude the requested URL."),
             },
-            httpOutput: self::isApiPrefix() ? 'json' : 'html'
+            httpOutput: self::isApiRequest() ? 'json' : 'html'
         );
         exit;
     }
@@ -1240,7 +1257,7 @@ final class Router implements RouterInterface
             $name === Prefix::WEB
         )   && $name !== Prefix::CLI 
             && $name !== Prefix::API 
-            && !self::isApiPrefix();
+            && !self::isApiRequest();
     }
 
     /**

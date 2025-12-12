@@ -44,7 +44,7 @@ final class Luminova
      * 
      * @var string VERSION
      */
-    public const VERSION = '3.9.6';
+    public const VERSION = '3.9.7';
 
     /**
      * Framework version name.
@@ -751,12 +751,12 @@ final class Luminova
     /**
      * Get the application API route prefix.
      *
-     * Reads the `app.api.prefix` configuration once and caches the result
+     * Retrieves the `app.api.prefix` configuration value and caches it
      * for subsequent calls.
      *
-     * Falls back to `'api'` when the configured value is undefined or empty.
+     * Defaults to `'api'` when the configured value is empty or undefined.
      *
-     * @return string The application API route prefix.
+     * @return string Returns the application API route prefix.
      */
     public static function apiPrefix(): string
     {
@@ -771,6 +771,32 @@ final class Luminova
         }
 
         return $api;
+    }
+
+    /**
+     * Get the application API domain.
+     *
+     * Retrieves the `app.api.domain` configuration value and caches it
+     * for subsequent calls.
+     *
+     * Returns `null` when the configured value is empty or set to `'/'`,
+     * indicating that no separate API domain is configured.
+     *
+     * @return string|null Returns the application API domain or null.
+     */
+    public static function apiDomain(): ?string
+    {
+        static $domain;
+
+        if ($domain === null) {
+            $value = Env::get('app.api.domain', '/');
+
+            $domain = ($value === '' || $value === '/')
+                ? null
+                : (string) $value;
+        }
+
+        return $domain;
     }
 
     /**

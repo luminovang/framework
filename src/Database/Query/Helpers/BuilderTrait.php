@@ -3805,9 +3805,12 @@ trait BuilderTrait
         $limit = $this->limiting['limit'] ?? 0;
 
         $isColumns = $columns !== [];
-        $isConditions = $this->conditions !== [];
-        $isCompound = $isColumns 
-            || $isConditions 
+        $isCompound = $isColumns
+            || $this->isDistinct
+            || $this->conditions !== []
+            || $this->getOptions('where') !== []
+            || $this->getOptions('grouping') !== []
+            || $this->getOptions('having') !== []
             || $limit > 0;
 
         $alias = ($this->unionCombineAlias ?: 'un_compound');
@@ -3840,12 +3843,14 @@ trait BuilderTrait
         }
 
         $sql = '';
-        if($this->buildConditions($sql)){
-            $sqlParts[] = trim($sql);
+
+        if ($this->buildConditions($sql)) {
             $this->bindConditions($params);
         }
 
-        $sqlParts[] = trim($this->resolveQueryFilters()[0]);
+        $this->injectRawWhereQuery($sql);
+        $this->bindNamedPlaceholders($params);
+        $sqlParts[] = trim($sql . $this->resolveQueryFilters()[0]);
 
         if($limit > 0 && ($offset > 0 || $offset instanceof RawExpression)){
             $sqlParts[] = "LIMIT {$offset},{$limit}";
@@ -3854,6 +3859,31 @@ trait BuilderTrait
         }
 
         return [implode(' ', $sqlParts), $params];
+    }
+
+    /**
+     * Compile a UNION member without executing it or consuming its WHERE state.
+     *
+     * @return array{sql:string,params:array,columns:array,cache:array}
+     */
+    private function collectUnionMetadata(): array
+    {
+        $collecting = $this->isCollectMetadata;
+        $debugMode = $this->debugMode;
+        $hasWhere = $this->hasInjectedBaseWhere;
+        $this->isCollectMetadata = true;
+        $this->debugMode = self::DEBUG_NONE;
+        $this->hasInjectedBaseWhere = false;
+        $this->options['metadata']['params'] = [];
+
+        try {
+            $this->get();
+            return $this->getOptions('metadata');
+        } finally {
+            $this->isCollectMetadata = $collecting;
+            $this->debugMode = $debugMode;
+            $this->hasInjectedBaseWhere = $hasWhere;
+        }
     }
 
     /**
@@ -3869,18 +3899,14 @@ trait BuilderTrait
     {
         $union = $this->getValue($union);
 
-        if(!$union instanceof Builder){
+        if (!$union instanceof Builder) {
             return $this;
         }
 
-        $this->isCollectMetadata = true;
-        $union->isCollectMetadata = true;
-
-        $this->get(); 
-        $parent = $this->getOptions('metadata');
-
-        $union->get();
-        $child = $union->getOptions('metadata');
+        $parent = $this->unions === []
+            ? $this->collectUnionMetadata()
+            : $this->getOptions('metadata');
+        $child = $union->collectUnionMetadata();
 
         $parentColumnCount = count($parent['columns']);
         $childColumnCount = count($child['columns']);
@@ -3897,20 +3923,28 @@ trait BuilderTrait
 
         if ($this->unions === []) {
             $this->unions[] = [
-                'sql' => $parent['sql'],
+                'sql'    => $parent['sql'],
                 'params' => $parent['params'],
-                'type' => $type,
+                'type'   => $type,
             ];
+
+            // The first SELECT already owns these clauses. Subsequent calls target the combined rows.
+            $this->conditions = [];
+            $this->limiting = [];
+            $this->isDistinct = false;
+            $this->hasInjectedBaseWhere = false;
+            $this->objectId = null;
+
+            foreach (['bindings', 'where', 'grouping', 'having', 'ordering', 'match', 'matches'] as $key) {
+                $this->options[$key] = [];
+            }
         }
 
         $this->unions[] = [
-            'sql' => $child['sql'],
+            'sql'    => $child['sql'],
             'params' => $child['params'],
-            'type' => $type
+            'type'   => $type
         ];
-
-        $this->isCollectMetadata = false;
-        $union->isCollectMetadata = false;
 
         return $this;
     }
@@ -4920,11 +4954,12 @@ trait BuilderTrait
     }
 
     /**
-     * Bind custom placeholder params for join tables.
+     * Bind custom placeholders or collect them for a compound query.
      * 
+     * @param array|null $params Parameters collected for later execution.
      * @return bool
      */
-    private function bindNamedPlaceholders(): bool 
+    private function bindNamedPlaceholders(?array &$params = null): bool
     {
         $binds = 0;
         
@@ -4936,7 +4971,7 @@ trait BuilderTrait
                 );
             }
 
-            $this->bindValue($placeholder, $value);
+            $this->bindValue($placeholder, $value, $params);
             $binds++;
         }
 
@@ -5334,6 +5369,7 @@ trait BuilderTrait
         [$sql, $placeholders] = $this->compileTableUnions();
             
         $this->unions = [];
+        $this->options['bindings'] = [];
         $this->options['unionColumns'] = [];
 
         self::assertQuery($sql, __METHOD__);
