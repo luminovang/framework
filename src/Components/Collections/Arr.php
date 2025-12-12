@@ -31,6 +31,9 @@ use function Luminova\Funcs\{
     array_merge_recursive_distinct
 };
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/components/array-object
+ */
 class Arr implements ArrayAccess, IteratorAggregate, Countable, ArrayableInterface, Stringable 
 {
     /**

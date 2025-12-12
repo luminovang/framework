@@ -16,6 +16,9 @@ use Luminova\Luminova;
 use \OverflowException;
 use Luminova\Exceptions\InvalidArgumentException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/randomizer
+ */
 final Class Random
 {
     /**

@@ -433,7 +433,7 @@ interface RouterInterface
      *                         `base`.
      *
      * @see toPatterns() To convert a route placeholder to a regular expression.
-     * @see https://luminova.ng/docs/0.0.0/routing/dynamic-uri-placeholder
+     * @link https://luminova.ng/docs/0.0.0/routing/dynamic-uri-segment-pattern-placeholder
      *
      * @since 3.6.8
      *

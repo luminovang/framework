@@ -55,6 +55,8 @@ use Luminova\Exceptions\InvalidArgumentException;
  * > - Data is lost at the end of each request.
  * > - Values are not shared across processes or workers.
  * > - Nothing is written to disk.
+ *
+ * @see https://luminova.ng/docs/0.0.0/foundation-classes/runtime-utility-class
  */
 final class Runtime
 {
@@ -1714,6 +1716,8 @@ final class Runtime
      * Runtime::set('config', ['debug' => true]);
      * Runtime::set('config', ['cache' => false]); // merges with existing array
      * ```
+     *
+     * @see https://luminova.ng/docs/0.0.0/caching/runtime-memory-cache#lmv-docs-set
      */
     public static function set(string $key, mixed $value): mixed
     {
@@ -1882,7 +1886,7 @@ final class Runtime
      * Profiling is only active when debugging is enabled and the application
      * is not running in production.
      *
-     * @param 'start|'stop' $mode The profiling mode (typically: `start` or `stop`).
+     * @param 'start'|'stop' $mode The profiling mode (typically: `start` or `stop`).
      * @param null|array{
      *     command:string,
      *     name:string,

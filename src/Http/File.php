@@ -23,6 +23,9 @@ use Luminova\Utility\{Converter, Mime, Encoder, Validator};
 use Luminova\Interface\{ArrayableInterface, LazyObjectInterface};
 use Luminova\Exceptions\{RuntimeException, InvalidArgumentException};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/http-request-handling/uploaded-file-object
+ */
 class File implements UploadedFileInterface, LazyObjectInterface, ArrayableInterface
 {
     /**
@@ -199,7 +202,17 @@ class File implements UploadedFileInterface, LazyObjectInterface, ArrayableInter
      *
      * Missing keys are automatically filled with safe default values.
      *
-     * @param array<string,mixed> $file File data map.
+     * @param array{
+     *     index?: int,
+     *     name?: string|null,
+     *     type?: string|null,
+     *     size?: int,
+     *     extension?: string|null,
+     *     temp?: string|null,
+     *     error?: int,
+     *     content?: StreamInterface|string|null,
+     *     isBlob?: bool
+     * } $file File data map.
      *
      * @return static Returns a new uploaded file instance.
      * @throws InvalidArgumentException If neither `temp` nor `content` is provided.

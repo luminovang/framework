@@ -63,6 +63,8 @@ use Luminova\Exceptions\{ClassException, RuntimeException, BadMethodCallExceptio
  *     class-string<Memcached>|
  *     class-string<Redis>|
  *     class-string<BaseCache>
+ *
+ * @see https://luminova.ng/docs/0.0.0/foundation-classes/abstract-core-application-class
  */
 abstract class AbstractApplication implements LazyObjectInterface
 {
@@ -221,7 +223,7 @@ abstract class AbstractApplication implements LazyObjectInterface
      * @see DI
      * @see self::singleton() For registering a shared dependency instance.
      * @see self::unbind() For removing a registered binding.
-     * @link https://luminova.ng/docs/0.0.0/routing/dependency-injection
+     * @link https://luminova.ng/docs/0.0.0/routing/controllers-dependency-injection
      *
      * @example - Binding an interface:
      * ```php
@@ -428,7 +430,7 @@ abstract class AbstractApplication implements LazyObjectInterface
      * $kernel = $app->make();
      * ```
      *
-     * @link https://luminova.ng/docs/0.0.0/foundation/kernel
+     * @link https://luminova.ng/docs/0.0.0/foundation-classes/abstract-service-kernel
      */
     public final function make(
         ?string $service = null,

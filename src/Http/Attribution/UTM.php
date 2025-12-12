@@ -388,7 +388,7 @@ final class UTM
      * 
      * This method allows you to configure how UTM data is stored, either in cookies or in a file.
      * 
-     * @param string $type The storage type ('cookie' or 'file').
+     * @param 'cookie'|'file' $type The storage type ('cookie' or 'file').
      * @param array<string,mixed>|string|null $fileOrCookieOptions Optional file path for 'file' storage 
      *                      or cookie options array for 'cookie' storage.
      * 

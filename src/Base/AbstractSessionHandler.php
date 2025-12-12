@@ -75,8 +75,8 @@ abstract class AbstractSessionHandler implements SessionHandlerInterface, Sessio
      * 
      * @throws RuntimeException if an error occurred.
      * 
-     * @link https://luminova.ng/docs/0.0.0/sessions/database-handler
-     * @link https://luminova.ng/docs/0.0.0/sessions/filesystem-handler
+     * @link https://luminova.ng/docs/0.0.0/sessions/database-session-handler
+     * @link https://luminova.ng/docs/0.0.0/sessions/filesystem-session-handler
      */
     public function __construct(array $options = [])
     {

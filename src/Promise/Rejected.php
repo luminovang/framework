@@ -15,6 +15,9 @@ use \Throwable;
 use Luminova\Interface\PromiseInterface;
 use Luminova\Promise\{Promise, Helpers\Helper};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/promise-object-resolvers/rejected-promise
+ */
 final class Rejected implements PromiseInterface
 {
     /**

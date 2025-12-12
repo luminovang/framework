@@ -16,6 +16,9 @@ use Luminova\Interface\PromiseInterface;
 use Luminova\Exceptions\RuntimeException;
 use Luminova\Promise\{Promise, Helpers\Helper};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/promise-object-resolvers/fulfilled-promise
+ */
 final class Fulfilled implements PromiseInterface
 {
     /**

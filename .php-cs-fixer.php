@@ -11,4 +11,5 @@ declare(strict_types=1);
  */
 use Luminova\Debugger\PhpCsFixer;
 
-return (new PhpCsFixer(__DIR__, PhpCsFixer::FIX_FRAMEWORK))->getRules();
+return (new PhpCsFixer(__DIR__, PhpCsFixer::FIX_FRAMEWORK))
+    ->getRules();

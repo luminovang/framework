@@ -341,32 +341,30 @@ final class Compiler
                 continue;
             }
 
-            $route = null;
             [$namespace, $module] = $this->getNamespace($file, null);
+            $context = basename($file->getPath());
+            $route = ($context === 'Cli') ? Command::class : Route::class;
 
             try {
-                $route = Route::class;
-                $instance = new ReflectionClass("{$namespace}Http\\{$fileName}");
+                $instance = new ReflectionClass("{$namespace}{$context}\\{$fileName}");
             } catch (Throwable $e) {
-                try {
-                    $route = Command::class;
-                    $instance = new ReflectionClass("{$namespace}Cli\\{$fileName}");
-                } catch (Throwable $e) {
-                    throw new RouterException(
-                        $e->getMessage(), 
-                        $e->getCode(),  
-                        $e->getPrevious()
-                    );
-                }
+                throw new RouterException(
+                    $e->getMessage(),
+                    $e->getCode(),
+                    $e->getPrevious()
+                );
             }
 
-            if ($route === null || !(
-                $instance->isInstantiable() &&
-                !$instance->isAbstract() &&
-                $instance->implementsInterface(RoutableInterface::class)
-            )) {
+            if (
+                !$instance->isInstantiable() 
+                || !$instance->implementsInterface(RoutableInterface::class)
+            ) {
                 continue;
             }
+
+            $groupName = ($route === Command::class)
+                ? ($instance->getAttributes(Group::class)[0] ?? null)?->newInstance()->name
+                : null;
 
             foreach ($instance->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
                 $callback = $fileName . '::' . $method->getName();
@@ -374,17 +372,29 @@ final class Compiler
                 foreach ($method->getAttributes($route) as $attribute) {
                     $attr = $attribute->newInstance();
 
-                    if (
-                        $attr instanceof Command 
-                        && $attr->group !== null
-                    ) {
-                        $group = trim($attr->group, '/');
-                        self::$parser->routes['controllers']['cli'][$module][$group][] = [
-                            'group'      => $group,
-                            'callback'   => $callback,
-                            'pattern'    => $attr->pattern,
-                            'middleware' => $attr->middleware
-                        ];
+                    if ($attr instanceof Command) {
+                        $group = $attr->group ?? $groupName;
+
+                        if ($group === null) {
+                            throw new RouterException(
+                                'Command require a valid group. Set via Group attribute or Command $group param.'
+                            );
+                        }
+
+                        $group = trim($group, '/');
+                        if ($group === '') {
+                            continue;
+                        }
+
+                        foreach ([$attr->pattern, ...($attr->aliases ?? [])] as $pattern) {
+                            self::$parser->routes['controllers']['cli'][$module][$group][] = [
+                                'group'      => $group,
+                                'callback'   => $callback,
+                                'pattern'    => $pattern,
+                                'middleware' => $attr->middleware
+                            ];
+                        }
+
                         continue;
                     }
 
@@ -791,14 +801,11 @@ final class Compiler
         string $callback,
         string $module,
         string $api
-    ): void {
-        $bind = ($pattern === '/') ? '/' : trim($pattern, '/');
-        $list = ($bind !== '/' && str_contains($bind, '/')) ? explode('/', $bind) : [];
-        $bind = ($list === [])
-            ? $bind 
-            : (($list[0] === $api) ? $list[1] : $list[0]);
-
-        $context = ($bind !== '/' && str_starts_with($bind, $api)) ? $api : 'http';
+    ): void 
+    {
+        $segments = explode('/', trim($pattern, '/'));
+        $context = ($segments[0] === $api) ? $api : 'http';
+        $bind = ($context === $api ? ($segments[1] ?? '') : $segments[0]) ?: '/';
 
         self::$parser->routes['controllers'][$context][$module][$bind][] = [
             'bind'          => $bind,

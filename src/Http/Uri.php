@@ -18,6 +18,9 @@ use Luminova\Exceptions\RuntimeException;
 use Luminova\Exceptions\InvalidArgumentException;
 use Luminova\Interface\{ArrayableInterface, LazyObjectInterface};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/http-clients/uri-object
+ */
 class Uri implements UriInterface, LazyObjectInterface, Stringable, ArrayableInterface
 {
     /**
@@ -44,7 +47,16 @@ class Uri implements UriInterface, LazyObjectInterface, Stringable, ArrayableInt
     /**
      * Creates a new Uri instance from an array of URI components.
      * 
-     * @param array<string,mixed> $parts An associative array of URI components.
+     * @param array{
+     *     scheme?: string|null,
+     *     host?: string|null,
+     *     port?: int|null,
+     *     user?: string|null,
+     *     pass?: string|null,
+     *     path?: string,
+     *     query?: string|null,
+     *     fragment?: string
+     * } $parts An associative array of URI components.
      * 
      * @return self Return a new Uri instance populated with the provided array values.
      * 

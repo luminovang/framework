@@ -33,6 +33,8 @@ use Luminova\Interface\LazyObjectInterface;
  * }
  *
  * @phpstan-type ArrayConfigs array<string|int, ArrayConfig>
+ *
+ * @see https://luminova.ng/docs/0.0.0/abstract-classes/base-database-config
  */
 abstract class AbstractConfig implements LazyObjectInterface
 {

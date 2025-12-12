@@ -36,7 +36,7 @@ use Luminova\Interface\{RequestInterface, LazyObjectInterface, InputValidationIn
  *
  * Arguments inside `()` are auto-cast to their expected types.
  *
- * @see https://luminova.ng/docs/0.0.0/security/validation-rules
+ * @link https://luminova.ng/docs/0.0.0/security-validations/input-validation-rules
  * @see Rule
  *
  * **Available Rules:**

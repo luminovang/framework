@@ -30,6 +30,8 @@ use Luminova\Exceptions\InvalidArgumentException;
  * 'limit'|'minlimit'|'maxlimit'|
  * 'size'|'minsize'|'maxsize'|
  * 'min'|'max'|'fixed'
+ *
+ * @see https://luminova.ng/docs/0.0.0/security-validations/input-string-validation-rules
  */
 final class Rule
 {

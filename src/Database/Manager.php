@@ -19,6 +19,9 @@ use function Luminova\Funcs\make_dir;
 use Luminova\Exceptions\DatabaseException;
 use Luminova\Interface\{LazyObjectInterface, DatabaseDriverInterface};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/database-classes/backup-export-manager
+ */
 final class Manager implements LazyObjectInterface
 {
     /**
@@ -47,12 +50,14 @@ final class Manager implements LazyObjectInterface
     /**
      * Export the database table and download it as JSON or CSV format.
      * 
-     * @param string $as Export format: 'csv' or 'json'.
+     * @param 'csv'|'json' $as Export format: 'csv' or 'json'.
      * @param string|null $filename Filename for the download.
      * @param array $columns Table columns to export (default: all).
      * 
      * @throws DatabaseException If the format is invalid or export fails.
      * @return bool Returns true on success, false on failure.
+     *
+     * @see https://luminova.ng/docs/0.0.0/database-classes/backup-export-manager#lmv-docs-export
      */
     public function export(string $as = 'csv', ?string $filename = null, array $columns = ['*']): bool 
     {

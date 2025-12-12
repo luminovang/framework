@@ -26,6 +26,8 @@ use Luminova\Database\Driver\Helpers\AbstractDatabaseDriver;
 
 /**
  * @implements DatabaseDriverInterface<mysqli>
+ *
+ * @see https://luminova.ng/docs/0.0.0/database-classes/mysqli-driver-class
  */
 final class MysqliDriver extends AbstractDatabaseDriver implements DatabaseDriverInterface 
 {
@@ -984,7 +986,7 @@ final class MysqliDriver extends AbstractDatabaseDriver implements DatabaseDrive
      * Fetch query results as instances of a specified class.
      *
      * @param class-string|null $class Class name used for result hydration..
-     * @param int $returnMode Result fetch mode.
+     * @param 0|6|9 $returnMode Result fetch mode.
      * @param array $arguments Constructor arguments passed to the class constructor.
      *
      * @return object|array|null Returns a hydrated object, an array of objects,

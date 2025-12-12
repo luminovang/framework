@@ -46,6 +46,8 @@ use Luminova\Exceptions\InvalidArgumentException;
  * $str->prototype('toArray', fn($name) => explode(' ', $this->valueOf));
  * $str->toArray();
  * ```
+ *
+ * @see https://luminova.ng/docs/0.0.0/components/string-object
  */
 class Str implements Stringable, ArrayAccess, PrototypeableInterface
 {

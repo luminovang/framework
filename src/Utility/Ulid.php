@@ -13,6 +13,9 @@ namespace Luminova\Utility;
 
 use Luminova\Utility\{Random, Encoder};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/ulid-generator
+ */
 final Class Ulid
 {
 	/**

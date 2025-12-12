@@ -21,6 +21,9 @@ use Luminova\Exceptions\DatabaseException;
 use Luminova\Interface\DatabaseDriverInterface;
 use Luminova\Database\{Table, Helpers\Scheme, Connection};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/database-classes/migration-schema-operation
+ */
 final class Schema
 {
     /**

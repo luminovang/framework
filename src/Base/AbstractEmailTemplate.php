@@ -13,6 +13,9 @@ namespace Luminova\Base;
 
 use Luminova\Interface\LazyObjectInterface;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/abstract-classes/base-email-templates
+ */
 abstract class AbstractEmailTemplate implements LazyObjectInterface
 {
     /**

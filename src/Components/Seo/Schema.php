@@ -20,8 +20,8 @@ use function Luminova\Funcs\kebab_case;
 /**
  * Structured Data and Schema Objects Generator for Webpages 
  * 
- * @link https://luminova.ng/docs/3.0.2/configs/structured-data
- * @link https://luminova.ng/docs/3.0.2/website-optimizations/seo-structured-data
+ * @link https://luminova.ng/docs/0.0.0/application-configurations/structured-data
+ * @link https://luminova.ng/docs/0.0.0/url-audits-seo-tools/embedding-structured-data
  */
 final class Schema implements LazyObjectInterface
 {
@@ -64,7 +64,7 @@ final class Schema implements LazyObjectInterface
      *   from schema data. If null, the (default: `["", 0, null, [], [""]]`).
      * 
      * @see /app/Config/Schema.php Application schema configuration.
-     * @see https://luminova.ng/docs/0.0.0/configs/structured-data Schema configuration guide.
+     * @link https://luminova.ng/docs/0.0.0/application-configurations/structured-data Schema configuration guide.
      */
     public function __construct(private ?array $filterValues = null)
     {
@@ -149,7 +149,7 @@ final class Schema implements LazyObjectInterface
      * @return self Return the instance of schema.
      * @see setValue() To set a single property.
      * 
-     * @link https://luminova.ng/docs/0.0.0/configs/structured-data
+     * @link https://luminova.ng/docs/0.0.0/application-configurations/structured-data
      */
     public function setObject(array $object, bool $keepEmpty = false): self
     {
@@ -173,7 +173,7 @@ final class Schema implements LazyObjectInterface
      * @return self Return the instance of schema.
      * @see setObject() To set multiple properties at once.
      * 
-     * @link https://luminova.ng/docs/0.0.0/configs/structured-data
+     * @link https://luminova.ng/docs/0.0.0/application-configurations/structured-data
      */
     public function setValue(string $key, mixed $value): self
     {
@@ -395,7 +395,7 @@ final class Schema implements LazyObjectInterface
      *
      * The output is a fully connected `@graph` ready for JSON-LD rendering.
      *
-     * @return array<string,mixed> The JSON-LD structure with @context and @graph.
+     * @return array{'@context': string, '@graph': list<array<string, mixed>>} The JSON-LD structure with @context and @graph.
      */
     public function toJsonLd(): array
     {

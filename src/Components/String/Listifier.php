@@ -15,6 +15,9 @@ use Luminova\Interface\LazyObjectInterface;
 use Luminova\Exceptions\InvalidArgumentException;
 use Luminova\Exceptions\RuntimeException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/components/string-listification
+ */
 class Listifier implements LazyObjectInterface
 {
     /**

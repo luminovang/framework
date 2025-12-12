@@ -116,7 +116,7 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
      *                  If not provided, they will be extracted from `apache_request_headers()` or `$_SERVER`.
      * @param string|null $protocolVersion HTTP protocol version (default: `null`).
      *
-     * @link https://luminova.ng/docs/0.0.0/http/request
+     * @link https://luminova.ng/docs/0.0.0/http-request-handling/request-object
      * 
      * > Files are normalized to PSR-7 `UploadedFileInterface` instances.
      */
@@ -221,7 +221,16 @@ final class Request implements RequestInterface, LazyObjectInterface, Stringable
     /**
      * Re-parse the request URL and body after unserialization
      *
-     * @param array $data The data to unserialize.
+     * @param array{
+     *     method?: string|null,
+     *     uri?: string|null,
+     *     body?: array,
+     *     files?: array,
+     *     cookies?: array|null,
+     *     serverParams?: array|null,
+     *     headers?: array|null,
+     *     protocolVersion?: string|null
+     * } $data The data to unserialize.
      * @return void
      */
     public function __unserialize(array $data): void

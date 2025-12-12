@@ -25,6 +25,9 @@ use function \pcntl_wexitstatus;
 use Luminova\Exceptions\RuntimeException;
 use function Luminova\Funcs\array_merge_result;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/fifo-queue
+ */
 final class Queue implements Countable
 {
     /**

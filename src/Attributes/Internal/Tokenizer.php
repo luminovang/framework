@@ -1227,14 +1227,12 @@ final class Tokenizer
         bool $isHmvc
     ): bool
     {
+        $isExport = $namespace === 'export';
+        $directory = $entry->getBasename();
+
         if (!$entry->isFile()) {
-            return !isset(self::$filters[$entry->getBasename()]); 
-        }
-
-        $namespace = ucfirst($namespace);
-
-        if($namespace === 'Export'){
-            return false;
+            return !isset(self::$filters[$directory])
+                || ($isExport && in_array($directory, ['Http', 'Cli'], true));
         }
 
         $filename = $entry->getFilename();
@@ -1249,7 +1247,12 @@ final class Tokenizer
 
         $path = str_replace('\\', '/', $entry->getPath());
 
-        if (!str_ends_with($path, "/Controllers/{$namespace}")) {
+        $contexts = $isExport ? ['Http', 'Cli'] : [ucfirst($namespace)];
+
+        if (
+            !in_array(basename($path), $contexts, true)
+            || basename(dirname($path)) !== 'Controllers'
+        ) {
             return false;
         }
 

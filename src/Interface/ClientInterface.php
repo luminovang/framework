@@ -26,15 +26,15 @@ interface ClientInterface extends PsrClientInterface
      * 
      * > When configuration is passed to the constructor, request methods cannot override it value.
      * 
-     * @link https://luminova.ng/docs/3.4.0/http/network#lmv-docs-usage-examples
+     * @link https://luminova.ng/docs/0.0.0/http-clients/http-clients-network-utility#lmv-docs-examples
      */
     public function __construct(array $config = []);
 
     /**
      * Retrieve the original HTTP request client object.
      * 
-     * @return \Psr\Http\Client\ClientInterface<\T> Return instance of request client object.
-    */
+     * @return \Psr\Http\Client\ClientInterface Return instance of request client object.
+     */
     public function getClient(): PsrClientInterface;
 
     /**
@@ -43,7 +43,7 @@ interface ClientInterface extends PsrClientInterface
      * @param string|null $option The option name to return (default: null).
      * 
      * @return mixed Return configuration option based on option name, or return all if option is null, otherwise null.
-    */
+     */
     public function getConfig(?string $option = null): mixed;
 
     /**
@@ -140,7 +140,7 @@ interface ClientInterface extends PsrClientInterface
      * @throws ClientException For client-side HTTP errors (4xx responses).
      * @throws ServerException For server-side HTTP errors (5xx responses).
      *
-     * @link https://luminova.ng/docs/0.0.0/http/network Documentation for network operations.
+     * @link https://luminova.ng/docs/0.0.0/http-clients/http-clients-network-utility Documentation for network operations.
      */
     public function request(string $method, UriInterface|string $uri = '', array $options = []): ResponseInterface;
 } 

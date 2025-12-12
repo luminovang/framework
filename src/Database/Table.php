@@ -14,6 +14,9 @@ namespace Luminova\Database;
 use Luminova\Database\Helpers\TableTrait;
 use Luminova\Exceptions\DatabaseException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/database-classes/table-schema-definition
+ */
 final class Table 
 {
     /**

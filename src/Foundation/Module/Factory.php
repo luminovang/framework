@@ -26,6 +26,7 @@ use Luminova\Foundation\Module\Service;
 use Luminova\Storage\{Filesystem, Renderer};
 use Luminova\Components\Languages\Translator;
 use Luminova\Notifications\Firebase\Notification;
+use Luminova\Foundation\Core\Services as LegacyServices;
 use Luminova\Exceptions\{LuminovaException, RuntimeException};
 
 /**
@@ -39,11 +40,13 @@ use Luminova\Exceptions\{LuminovaException, RuntimeException};
  * @method static Translator          language(?string $locale = null, bool $shared = true)      Application translation class.
  * @method static Filesystem         filesystem(bool $shared = true)                           File manager class.
  * @method static Validation          validate(bool $shared = true)                              Input validation class.
- * @method static Response            response(int $status = 200, array $headers = [], bool $shared = true)           Render response class.
+ * @method static Response            response(string|array|object|null $content = null, int $status = 200, array $headers = [], bool $compress = false, bool $minify = false, ?array $preserveTags = null, bool $shared = true)           Render response class.
  * @method static Request             request(bool $shared = true)                               HTTP Request class.
  * @method static Caller              caller(bool $shared = true)                                Class caller class.
  * @method static Notification        notification(string $serviceAccount = 'serviceAccount.json', bool $shared = true)                              Firebase cloud message notification class.
  * @method static Escaper              escaper(string|null $encoding = 'utf-8', bool $shared = true)                              Input escaper class instance.
+*
+* @see https://luminova.ng/docs/0.0.0/boot/factory
 */
 final class Factory 
 {
@@ -199,15 +202,22 @@ final class Factory
     */
     public static function register(): void 
     {
-        try{
+        if (!class_exists(Services::class)) {
+            return;
+        }
+
+        try {
             $config = new Services();
-     
             $config->bootstrap();
-            $instance = self::service();
-            $instance->queService($config->getServices());
-            self::$instances['service'] = $instance;
+
+            if ($config instanceof LegacyServices) {
+                self::service()->queService($config->getServices());
+            }
         }catch(RuntimeException $e){
-            Logger::dispatch('critical', 'Error occurred while registering service. ' . $e->getMessage());
+            Logger::dispatch(
+                'critical', 
+                'Error occurred while registering service. ' . $e->getMessage()
+            );
         }
     }
 

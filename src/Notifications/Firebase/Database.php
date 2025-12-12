@@ -14,6 +14,9 @@ namespace Luminova\Notifications\Firebase;
 use \Kreait\Firebase\Factory;
 use \Kreait\Firebase\Contract\Database as RealtimeDatabase;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/notifications/realtime-database
+ */
 class Database 
 {
 	/**

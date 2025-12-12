@@ -11,6 +11,9 @@ declare(strict_types=1);
  */
 namespace Luminova\Base;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/abstract-classes/base-stream-wrapper
+ */
 abstract class AbstractStreamWrapper
 {
     /**

@@ -14,6 +14,9 @@ namespace Luminova\Routing;
 use \Countable;
 use \Stringable;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/routing/request-uri-segment-object
+ */
 class Segments implements Countable, Stringable
 {
     /**

@@ -16,6 +16,9 @@ use \App\Kernel;
 use Luminova\Components\Async;
 use Luminova\Interface\ResponseInterface;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/http-request-handling/proxy-utilities
+ */
 final class Proxy
 {
     /**
@@ -218,7 +221,7 @@ final class Proxy
      *
      * @param string $proxy Raw proxy string.
      *
-     * @return array<string,mixed> Returns array Associative array with keys: host, port, username, password, type.
+     * @return array{host: string, port: int|'', username: string|null, password: string|null, type: string|null} Returns array Associative array with keys: host, port, username, password, type.
      *
      * @example - Example IPv4 with auth:
      * ```php
@@ -575,7 +578,7 @@ final class Proxy
      * @param string $proxy The proxy string to test.
      * @param int $timeout Maximum connection timeout in seconds (default: 0 for no limit).
      *
-     * @return array<string,mixed> Returns array Detailed results of the proxy test.
+     * @return array{proxy: string, blocked: bool, latency: float, status: int, body_size: int, body: mixed}|array{proxy: string, blocked: true, latency: null, status: null, body_size: null, error: string} Returns array Detailed results of the proxy test.
      *
      * @example - Example successful test:
      * ```php
@@ -834,7 +837,7 @@ final class Proxy
      * Handles both associative arrays (with keys: host, port, username, password, type)
      * and list-style arrays.
      *
-     * @param array $parts Input array containing proxy information.
+     * @param array{host?: string, port?: int|'', username?: string|null, password?: string|null, type?: string|null}|array{0?: string, 1?: int|'', 2?: string|null, 3?: string|null} $parts Input array containing proxy information.
      *
      * @return array Returns array Standardized array: [host, port, auth, type].
      */

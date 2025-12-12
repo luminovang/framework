@@ -60,6 +60,8 @@ use Luminova\Exceptions\{FileException, RuntimeException, BadMethodCallException
  * @property-read string $views       Path to view templates.
  * @property-read string $routes      Path to application routes.
  * @property-read string $languages   Path to language modules.
+ *
+ * @see https://luminova.ng/docs/0.0.0/storages-files-directories/filesystem-utility
  */
 class Filesystem implements Stringable
 {
@@ -782,6 +784,8 @@ class Filesystem implements Stringable
      * @throws InvalidArgumentException If the data or chunk size is invalid.
      * @throws FileException If the target directory, temporary file, lock, write,
      * rename, or permission operation fails.
+     *
+     * @see https://luminova.ng/docs/0.0.0/storages-files-directories/filesystem-utility#lmv-docs-atomicwrite
      */
     public static function atomicWrite(
         string $filename,

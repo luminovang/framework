@@ -22,6 +22,9 @@ use Luminova\Storage\Adapters\Adapters;
 use \League\Flysystem\Filesystem as FlySystem;
 use \League\Flysystem\{FileAttributes, DirectoryAttributes};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/storages-files-directories/local-cloud-storage
+ */
 class Storage extends Adapters
 {
     /**
@@ -438,7 +441,7 @@ class Storage extends Adapters
      * Deletes a file or directory in current working directory..
      * 
      * @param string $filename The name of the file or directory.
-     * @param string $type The type of deletion operation (file or dir).
+     * @param 'file'|'dir' $type The type of deletion operation (file or dir).
      * 
      * @throws StorageException If an error occurs during the deletion operation.
      */
@@ -471,7 +474,7 @@ class Storage extends Adapters
      * Lists the contents of a directory in the current working directory..
      * 
      * @param string $directory Optional directory path or it will list all in current directory.
-     * @param string $return The type of result to return (files, dirs, or all).
+     * @param 'files'|'dirs'|'all' $return The type of result to return (files, dirs, or all).
      * @param bool $recursive Whether to list recursively.
      * 
      * @return array The list of files or directories.
@@ -555,7 +558,7 @@ class Storage extends Adapters
      * Checks if a file or directory exists based on the provided type.
      * 
      * @param string $filename The name of the file or directory.
-     * @param string $type The type of entity to check (file or dir).
+     * @param 'file'|'dir' $type The type of entity to check (file or dir).
      * 
      * @return bool True if the file or directory exists, false otherwise.
      * @throws StorageException If an error occurs during the existence check.

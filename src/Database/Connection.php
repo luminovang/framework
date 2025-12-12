@@ -25,6 +25,9 @@ use Luminova\Database\Driver\{PdoDriver, MysqliDriver};
 use Luminova\Exceptions\{ErrorCode, DatabaseException, InvalidArgumentException};
 use Luminova\Interface\{LazyObjectInterface, DatabaseDriverInterface, DriverConnectionInterface};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/database-classes/establishing-connection
+ */
 class Connection implements LazyObjectInterface, Countable
 {
     /**
@@ -440,6 +443,8 @@ class Connection implements LazyObjectInterface, Countable
      *                                 or null if all attempts fail.
      *
      * @throws DatabaseException If all retry attempts fail in non-production mode.
+     *
+     * @see https://luminova.ng/docs/0.0.0/database-classes/establishing-connection#lmv-docs-connect
      */
     public function connect(): ?DatabaseDriverInterface
     {

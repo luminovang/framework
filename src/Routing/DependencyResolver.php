@@ -42,7 +42,7 @@ use Luminova\Interface\{
 /**
  * Dependency Injection Manager
  * 
- * @see https://luminova.ng/docs/0.0.0/routing/dependency-injection
+ * @link https://luminova.ng/docs/0.0.0/routing/controllers-dependency-injection
  * 
  * @example - Defining dependencies:
  * ```php

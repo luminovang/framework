@@ -18,6 +18,9 @@ use Luminova\Utility\Encoder;
 use Luminova\Exceptions\ErrorCode;
 use Luminova\Exceptions\EncryptionException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/encryptions/key-management
+ */
 final class Key 
 {
     /**

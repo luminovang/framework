@@ -136,13 +136,13 @@ class RouterException extends LuminovaException
                 => 'Invalid namespace "%s". Only letters, numbers, and "\\" separators are allowed.',
 
             'invalid.namespace.root'
-                => 'Invalid namespace "%s": must start with "%s"%s. See: <link>' . $url . 'routing/system#lmv-docs-addnamespace</link>',
+                => 'Invalid namespace "%s": must start with "%s"%s. See: <link>' . $url . 'routing/routing-resolution-overview#lmv-docs-addnamespace</link>',
 
             'invalid.namespace.end'
-                => 'Invalid namespace "%s": must end with "\\Controllers\\". See: <link>' . $url . 'routing/system#lmv-docs-addnamespace</link>',
+                => 'Invalid namespace "%s": must end with "\\Controllers\\". See: <link>' . $url . 'routing/routing-resolution-overview#lmv-docs-addnamespace</link>',
 
             'invalid.context'
-                => 'Route URI prifix context file "%s" is missing or invalid. Create file "/routes/%s.php" and define routes. See: <link>' . $url . 'routing/url-prefix</link>, <link>' . $url . 'boot/public</link>',
+                => 'Route URI prifix context file "%s" is missing or invalid. Create file "/routes/%s.php" and define routes. See: <link>' . $url . 'routing/method-based-routing-definition#lmv-docs-prefix-configuration</link>, <link>' . $url . 'boot/public</link>',
 
             'invalid.controller'
                 => 'Invalid controller "%s". Must extend Command/Controller or implement RoutableInterface.',
@@ -166,7 +166,7 @@ class RouterException extends LuminovaException
                 => 'Method "%s()" expects no arguments, but %d given (route: %s, line %d).',
 
             'no.context'
-                => 'No route context available. See: <link>' . $url . 'introduction/features</link>, <link>' . $url . 'boot/public</link>',
+                => 'No route context available. See: <link>' . $url . 'routing/routing-resolution-overview</link>, <link>' . $url . 'boot/public</link>',
 
             'no.route.handler'
                 => 'No matching route handler found or routing configuration is invalid.',

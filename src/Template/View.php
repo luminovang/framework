@@ -64,6 +64,8 @@ use Luminova\Exceptions\{
  * @phpstan-type Types
  *     'html'|'xhtml'|'json'|'text'|'xml'|'js'|'bin'|'css'|'rdf'|'atom'|'rss'|
  *     'png'|'jpeg'|'gif'|'webp'|'svg'|'avif'|'mp3'|'ogg'|'webm'|'mp4'|'txt'
+ *
+ * @see https://luminova.ng/docs/0.0.0/templates/template-view-rendering
  */
 final class View implements LazyObjectInterface
 { 
@@ -1205,6 +1207,8 @@ final class View implements LazyObjectInterface
      *     return $user->reuse(); // Reuse the previously cached response
      * }
      * ```
+     *
+     * @see https://luminova.ng/docs/0.0.0/caching/view-template-caching
      */
     public final function cache(
         DateTimeInterface|int|null $expiry = null,
@@ -1389,6 +1393,8 @@ final class View implements LazyObjectInterface
      *     );
      * }
      * ```
+     *
+     * @see https://luminova.ng/docs/0.0.0/templates/template-view-rendering#lmv-docs-onexpired
      */
     public final function onExpired(
         Closure $onRenew, 
@@ -1578,6 +1584,8 @@ final class View implements LazyObjectInterface
      *         ->render(['name' => 'John']);
      * }
      * ```
+     *
+     * @see https://luminova.ng/docs/0.0.0/templates/template-view-rendering#lmv-docs-render
      */
     public final function render(array $options = [], int $status = 200): int 
     {

@@ -264,7 +264,26 @@ class Server implements LazyObjectInterface, Countable
      * languages, character sets, client IP address, script information, server protocol,
      * and request timestamps.
      *
-     * @return array Return an associative array containing default server variables and their values.
+     * @return array{
+     *     SERVER_NAME: string,
+     *     SERVER_PORT: int,
+     *     HTTP_HOST: string,
+     *     REQUEST_URI: string,
+     *     QUERY_STRING: string,
+     *     SERVER_PROTOCOL: string,
+     *     HTTPS: 'on'|'off',
+     *     HTTP_USER_AGENT: string,
+     *     HTTP_ACCEPT: string,
+     *     REMOTE_ADDR: string,
+     *     SCRIPT_NAME: string,
+     *     PHP_SELF: string,
+     *     SCRIPT_FILENAME: string,
+     *     REQUEST_TIME: int,
+     *     UNIQUE_ID: string,
+     *     REQUEST_TIME_FLOAT: float,
+     *     HTTP_ACCEPT_LANGUAGE: string,
+     *     HTTP_ACCEPT_CHARSET: string
+     * } Return an associative array containing default server variables and their values.
      */
     public static function getDefault(): array
     {

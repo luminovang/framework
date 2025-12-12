@@ -21,6 +21,8 @@ use Luminova\Command\Utils\Color;
  * @method static string white(string $text, ?int $fonts = Text::NO_FONT, ?string $background = null) Styles the text in white and returns the styled text with ANSI code.
  * @method static string green(string $text, ?int $fonts = Text::NO_FONT, ?string $background = null) Styles the text in green and returns the styled text with ANSI code.
  * @method static string cyan(string  $text, ?int $fonts = Text::NO_FONT, ?string $background = null) Styles the text in cyan and returns the styled text with ANSI code.
+ *
+ * @see https://luminova.ng/docs/0.0.0/cli-tools/text-formatting-utility
  */
 final class Text
 {

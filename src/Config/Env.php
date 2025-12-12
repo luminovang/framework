@@ -24,6 +24,8 @@ use Luminova\Foundation\Error\Error;
  * 
  * @see \env()
  * @see \setenv()
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/environment-variables
  */
 final class Env
 {

@@ -15,6 +15,9 @@ use \Fiber;
 use \Exception;
 use Luminova\Exceptions\RuntimeException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/datetime/timeouts-intervals
+ */
 final class Interval
 {
     /**
@@ -90,6 +93,8 @@ final class Interval
      * 
      * if($foo === $bar) $interval->clear();
      * ```
+     *
+     * @see https://luminova.ng/docs/0.0.0/datetime/timeouts-intervals#lmv-docs-setinterval
      */
     public static function setInterval(callable $callback, int $milliseconds): self
     {
@@ -181,7 +186,7 @@ final class Interval
                 break;
             }
 
-            usleep($milliseconds);
+            uwait($milliseconds / 1000);
 
             try{
                 $callback($value ?? $this->value);

@@ -38,7 +38,7 @@ use Luminova\Interface\{MailerInterface, RouterInterface, SessionInterface};
  * 
  * @template T of Object
  * 
- * @link https://luminova.ng/docs/0.0.0/foundation/service-kernel
+ * @link https://luminova.ng/docs/0.0.0/foundation-classes/abstract-service-kernel
  * 
  * @example - Usages:
  * ```php

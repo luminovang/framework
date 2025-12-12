@@ -26,6 +26,9 @@ use Luminova\Exceptions\RuntimeException;
 use \App\Config\Templates\Twig\Extensions;
 use Luminova\Exceptions\BadMethodCallException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/templates/twig-template-extension
+ */
 class TwigExtension extends AbstractExtension implements GlobalsInterface, ExtensionInterface
 {
     /**

@@ -23,6 +23,9 @@ use \App\Config\Templates\Smarty\Extensions;
 use Luminova\Exceptions\BadMethodCallException;
 use \Smarty\FunctionHandler\FunctionHandlerInterface;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/templates/smarty-template-extension
+ */
 final class SmartyExtension
 {
     /**

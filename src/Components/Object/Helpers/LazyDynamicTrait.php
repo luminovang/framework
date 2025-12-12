@@ -229,7 +229,7 @@ trait LazyDynamicTrait
      * This method is called when serializing the lazy-loaded object. It ensures that the instance is initialized
      * and implements the __serialize() method before returning the serialized data.
      * 
-     * @return array Return an array of serialized data of the lazy-loaded instance.
+     * @return array{isSelf: bool, object: object|null, namespace: string|null, state: int, args: mixed, initializer: mixed} Return an array of serialized data of the lazy-loaded instance.
      * @throws RuntimeException If the __serialize() method is not implemented in the lazy-loaded instance.
      */
     public function __serialize(): array
@@ -253,7 +253,7 @@ trait LazyDynamicTrait
      * This method is called when deserializing the lazy-loaded object. It ensures that the instance is initialized
      * and implements the __unserialize() method before applying the unserialization data.
      * 
-     * @param array $data The data to unserialize.
+     * @param array{isSelf?: bool, object?: object|null, namespace?: string|null, state?: int, args?: mixed, initializer?: mixed} $data The data to unserialize.
      * @return void
      * @throws RuntimeException If the __unserialize() method is not implemented in the lazy-loaded instance.
      */

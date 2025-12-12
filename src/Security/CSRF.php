@@ -24,6 +24,8 @@ use Luminova\Sessions\Managers\{SessionManager, CookieManager};
  *
  * @see self::csrf() To determine the token storage manager.
  * @see \Luminova\Http\Request::getCsrfToken() To retrieve the token from a request.
+ *
+ * @see https://luminova.ng/docs/0.0.0/security-validations/csrf-protection
  */
 final class CSRF
 {

@@ -39,6 +39,8 @@ use Luminova\Exceptions\BadMethodCallException;
  * echo $user->nickname;    // "Johnny"
  * echo $user->sayHello();  // "Hello from Johnny"
  * ```
+ *
+ * @see https://luminova.ng/docs/0.0.0/components/object-prototype-chain
  */
 trait Prototypeable
 {

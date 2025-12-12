@@ -24,6 +24,9 @@ use Luminova\Debugger\Tracer;
 use Luminova\Storage\PhpEvalStream;
 use Luminova\Exceptions\RuntimeException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/anonymous-serializer
+ */
 final class Serializer
 {
     /**
@@ -1717,7 +1720,7 @@ final class Serializer
      * @param string $name  Captured variable name.
      * @param mixed  $value Captured variable value.
      *
-     * @return array Returns the variable metadata.
+     * @return array{t: 1, v: scalar|array|null}|array{t: 2, v: string}|array{t: 3, v: null} Returns the variable metadata.
      * @throws RuntimeException If value is not allowed
      */
     private static function parseStaticVariable(string $name, mixed $value): array

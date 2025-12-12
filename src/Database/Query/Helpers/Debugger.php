@@ -136,11 +136,16 @@ final class Debugger
      * Replaces query placeholders with escaped parameter values for debugging
      * purposes and returns binding metadata similar to MySQLi statement details.
      *
-     * @param array $statements Query data containing:
+     * @param array{query?: string, params?: array<string, mixed>, raw?: string} $statements Query data containing:
      *                          - `query`  The SQL query string.
      *                          - `params` Bound query parameters.
      *
-     * @return array Returns query text, sent query, and parameter binding details.
+     * @return array{
+     *     SQL: string,
+     *     'Sent SQL': string,
+     *     Params: int,
+     *     Bindings: list<array{name: string, value: mixed, paramno: int, is_param: 1, param_type: int}>
+     * } Returns query text, sent query, and parameter binding details.
      */
     public static function debugMySqliDumpParams(array $statements): array
     {

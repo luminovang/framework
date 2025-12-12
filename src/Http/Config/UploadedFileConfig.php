@@ -198,7 +198,17 @@ class UploadedFileConfig implements ArrayableInterface
     /**
      * Allow properties to be serialized automatically called when `json_encode()` is used.
      *
-     * @return array Return an array representation of the configuration for JSON serialization.
+     * @return array{
+     *     uploadPath: string|null,
+     *     maxSize: int|null,
+     *     minSize: int|null,
+     *     allowedTypes: array|string|null,
+     *     chunkLength: int|null,
+     *     ifExisted: string,
+     *     symlink: string|null,
+     *     base64StrictDecode: bool,
+     *     data: mixed
+     * } Return an array representation of the configuration for JSON serialization.
      */
     public function jsonSerialize(): array
     {
@@ -208,7 +218,17 @@ class UploadedFileConfig implements ArrayableInterface
     /**
      * Converts the current configuration to an associative array.
      *
-     * @return array Return an array containing all configuration properties as key-value pairs.
+     * @return array{
+     *     uploadPath: string|null,
+     *     maxSize: int|null,
+     *     minSize: int|null,
+     *     allowedTypes: array|string|null,
+     *     chunkLength: int|null,
+     *     ifExisted: string,
+     *     symlink: string|null,
+     *     base64StrictDecode: bool,
+     *     data: mixed
+     * } Return an array containing all configuration properties as key-value pairs.
      */
     public function toArray(): array
     {

@@ -70,7 +70,6 @@ final class Command
      *
      * @param string $pattern CLI command pattern, for example `list` or `user/(:int)`.
      * @param string|null $group Command group this route belongs to.
-     * @param bool $isErrorHandler Whether this command handles a CLI error.
      * @param string|null $middleware  Middleware scope. Must be either
      *      {@see self::GLOBAL_MIDDLEWARE} or {@see self::GROUP_MIDDLEWARE}.
      * @param string[]|null $aliases Alternative command patterns that resolve to the same command.
@@ -78,8 +77,8 @@ final class Command
      * @throws RouterException
      *      If the middleware value is invalid.
      *
-     * @see https://luminova.ng/docs/0.0.0/routing/dynamic-uri-pattern
-     * @see https://luminova.ng/docs/0.0.0/attributes/route
+     * @link https://luminova.ng/docs/0.0.0/routing/dynamic-uri-segment-routing
+     * @link https://luminova.ng/docs/0.0.0/attributes/cli-controller-method-scope-commands-attr
      *
      * @example - Example:
      * ```php
@@ -112,7 +111,6 @@ final class Command
     public function __construct(
         public string $pattern = '/',
         public ?string $group = null,
-        public bool $isErrorHandler = false,
         public ?string $middleware = null,
         public ?array $aliases = null,
     ) {

@@ -12,8 +12,9 @@ declare(strict_types=1);
  * @copyright (c) Nanoblock Technology Ltd
  * @license See LICENSE file
  * @link https://luminova.ng
- * @see https://luminova.ng/docs/0.0.0/commands/novakit
- * @see https://luminova.ng/docs/0.0.0/base/console
+ * 
+ * @link https://luminova.ng/docs/0.0.0/cli-tools/novakit-cli-executions
+ * @link https://luminova.ng/docs/0.0.0/abstract-controller-classes/base-novakit-cli-console-controllers
  */
 use Luminova\Command\Novakit;
 use \App\Console\ConsoleHelloCommand;

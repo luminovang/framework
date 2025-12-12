@@ -259,9 +259,9 @@ interface SessionInterface
      *
      * @return self Returns the instance of session class.
      *
-     * @see https://luminova.ng/docs/edit/0.0.0/sessions/database-handler
-     * @see https://luminova.ng/docs/edit/0.0.0/sessions/filesystem-handler
-     * @see https://luminova.ng/docs/edit/0.0.0/base/session-handler
+     * @link https://luminova.ng/docs/0.0.0/sessions/database-session-handler
+     * @link https://luminova.ng/docs/0.0.0/sessions/filesystem-session-handler
+     * @link https://luminova.ng/docs/0.0.0/abstract-classes/base-session-storage-handlers
      */
     public function setHandler(AbstractSessionHandler $handler): self;
 
@@ -762,7 +762,7 @@ interface SessionInterface
      * - {@see self::GUARD_NONE}: None of the required roles may be assigned.
      *
      * @param array<int,string|int>|null $roles Roles to check against the current user.
-     * @param int $mode Role matching mode.
+     * @param 0|1|2|3 $mode Role matching mode.
      *
      * @return bool `true` if the user satisfies the role requirements, otherwise `false`.
      * @throws InvalidArgumentException If the role list is invalid or the
@@ -935,7 +935,7 @@ interface SessionInterface
      * @param callable(static, array<int, string|int>, array<int, string|int>): void $onDenied
      *     Callback invoked when the role check fails.
      * @param array<int,string|int>|null $roles Roles required for authorization.
-     * @param int $mode Role matching mode. One of `self::GUARD_*`.
+     * @param 0|1|2|3 $mode Role matching mode. One of `self::GUARD_*`.
      *
      * @return void
      * 

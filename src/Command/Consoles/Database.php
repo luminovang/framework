@@ -184,7 +184,6 @@ class Database extends AbstractConsole
         $backup = null;
         $filename = null;
         
-        
         if ($context === 'seeder' || $context === 'migration') {
             $backup = Luminova::root('/writeable/locks/database/');
 
@@ -199,31 +198,6 @@ class Database extends AbstractConsole
             return STATUS_ERROR;
         }
         
-        if ($class === false || empty($class)) {
-            $deleted = Filesystem::delete($backup, false);
-            
-            if ($deleted > 0) {
-                Terminal::writeln(
-                    sprintf(
-                        '[%s] %d lock file%s was removed.', 
-                        Color::style($context, 'green'),
-                        $deleted,
-                        ($deleted > 1) ? 's' : ''
-                    )
-                );
-                return STATUS_SUCCESS;
-            }
-
-            Terminal::writeln(
-                sprintf(
-                    '[%s] No lock files to clear.', 
-                    Color::style($context, 'red')
-                )
-            );
-
-            return STATUS_ERROR;
-        }
-
         $className = get_class_name($class);
         $lock = $this->getLock($filename);
 
@@ -590,21 +564,21 @@ class Database extends AbstractConsole
         }
 
         try {
-            foreach ($classes as $migrate) {
+            foreach ($classes as $row) {
                 $migrants = [];
 
-                if($shouldGuard && $lock !== [] && $this->guardVersion($migrate, $lock, $path, $backup)){
+                if($shouldGuard && $lock !== [] && $this->guardVersion($row, $lock, $path, $backup)){
                     continue;
                 }
 
-                if(!$this->doMigration($migrate, $drop, $invokes, $migrants)){
+                if(!$this->doMigration($row, $drop, $invokes, $migrants)){
                     continue;
                 }
 
                 $executed++;
 
                 if($noBackup === false){
-                    self::lockFile($lock, $migrate, $path, $backup, false, $drop);
+                    self::lockFile($lock, $row, $path, $backup, false, $drop);
                 }
 
                 if($invokes){
@@ -1246,7 +1220,7 @@ class Database extends AbstractConsole
      * 
      * 
      * @param array $lock  The lock array where metadata will be stored.
-     * @param string $class  The fully-qaulified class name.
+     * @param string $class  The fully-qualified class name.
      * @param string $className  The class base name.
      * @param string $title  The context title for table identifier.
      * 

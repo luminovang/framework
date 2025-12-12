@@ -76,8 +76,8 @@ final class Route
      * @throws RouterException If `ANY` is combined with another HTTP method or the
      *     middleware value is invalid.
      *
-     * @see https://luminova.ng/docs/0.0.0/routing/dynamic-uri-pattern
-     * @see https://luminova.ng/docs/0.0.0/attributes/route
+     * @link https://luminova.ng/docs/0.0.0/routing/dynamic-uri-segment-routing
+     * @link https://luminova.ng/docs/0.0.0/attributes/http-controller-method-scope-routes-attr
      *
      * @example - Example:
      * ```php

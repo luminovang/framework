@@ -121,7 +121,7 @@ interface ResponseInterface extends \Psr\Http\Message\ResponseInterface
      *              as a stream object.
      * @throws RuntimeException Throws if the temporary stream cannot be opened.
      * 
-     * @link https://luminova.ng/docs/0.0.0/http/stream
+     * @link https://luminova.ng/docs/0.0.0/http-request-handling/response-message-stream
      */
     public function getBody(): StreamInterface;
 

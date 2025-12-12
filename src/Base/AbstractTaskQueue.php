@@ -40,6 +40,9 @@ use Luminova\Exceptions\{
 };
 use function Luminova\Funcs\make_dir;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/abstract-classes/base-database-task-queues
+ */
 abstract class AbstractTaskQueue
 {
     /**
@@ -1057,9 +1060,8 @@ abstract class AbstractTaskQueue
      * @param int $offset The limit offset to start from (default: 0).
      * @param bool $withTotal Whether to include total task count with result (default: false).
      *
-     * @return Task|array<int,array>|array<string,mixed>|null Returns a single Task object if ID is provided,
-     *              an array of tasks if no ID is provided, or null if no tasks found.
-     *              Return structure if `$withTotal` is true `['total' => int, 'count' => int, 'tasks' => array|Task]`.
+     * @return list<Task|array<string,mixed>>|array{total:int,count:int,tasks:list<Task|array<string,mixed>>}|null
+     *         Returns matching tasks, including totals when requested, or null when no tasks match.
      * @throws DatabaseException If the database connection fails or a query error occurs.
      */
     public function find(
@@ -1084,7 +1086,7 @@ abstract class AbstractTaskQueue
 
         $db = $this->database();
 
-        if($withTotal && $this->supportsWindowFunctions($db)){
+        if ($withTotal && !$isSingle && $this->supportsWindowFunctions($db)) {
             $countColumn = ', COUNT(*) OVER() AS totalTasks';
         }
 
@@ -1114,51 +1116,35 @@ abstract class AbstractTaskQueue
         }
 
         $result = $isSingle
-            ? ($this->returnAsTaskModel 
-                ? $stmt->fetchObject(Task::class) 
-                : $stmt->fetchNext(FETCH_ASSOC)
-              )
+            ? $stmt->fetchNext(FETCH_ASSOC)
             : $stmt->fetchAll(FETCH_ASSOC);
 
-        // if($this->returnAsTaskModel){
-        //     return $stmt->fetchObject(Task::class) ?: null;
-        // }
-
-        if(!$result){
+        if (!$result) {
             return null;
         }
 
-        $result = $isSingle ? [$result] : $result;
-        $parseObject = $this->returnAsTaskModel && !$isSingle;
+        $tasks = $isSingle ? [$result] : $result;
+        $total = null;
 
-        if(!$withTotal){
-            return $parseObject
-                ? self::forEach($result, static fn(array $item) => new Task($item))
-                : $result;
+        if ($withTotal) {
+            $total = match (true) {
+                $isSingle => 1,
+                $countColumn === '' => $this->count($status),
+                default => (int) ($tasks[0]['totalTasks'] ?? 0),
+            };
         }
 
-        if($countColumn === ''){
-            return [
-                'total' => $this->count($status),
-                'count' => count($result),
-                'tasks' => $parseObject
-                    ? self::forEach($result, static fn(array $item) => new Task($item))
-                    : $result
-            ];
+        if ($this->returnAsTaskModel || $countColumn !== '') {
+            $tasks = self::forEach($tasks, function (array $task): Task|array {
+                unset($task['totalTasks']);
+
+                return $this->returnAsTaskModel ? new Task($task) : $task;
+            });
         }
 
-        return [
-            'total' => (int) $result[0]['totalTasks'] ?? 0,
-            'count' => count($result),
-            'tasks' => self::forEach(function(array $item) use($parseObject): Task|array {
-                if($parseObject){
-                    return new Task($item);
-                }
-
-                unset($item['totalTasks']);
-                return $item;
-            }, $result)
-        ];
+        return $withTotal
+            ? ['total' => $total, 'count' => count($tasks), 'tasks' => $tasks]
+            : $tasks;
     }
 
     /**
@@ -1976,7 +1962,14 @@ abstract class AbstractTaskQueue
      *
      * Handles errors and sets appropriate status.
      *
-     * @param array $task Task data from the queue to execute.
+     * @param array{
+     *     id: int|string,
+     *     handler: string,
+     *     status: string,
+     *     arguments?: array|string|null,
+     *     auto_delete: int|string|bool,
+     *     forever?: int|string|null
+     * } $task Task data from the queue to execute.
      *
      * @return array{id:int,status:string,output:string,result:mixed,autoDelete:bool}
      *      Return an array with [taskId, status, output].

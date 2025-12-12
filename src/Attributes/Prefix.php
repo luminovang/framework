@@ -61,8 +61,8 @@ final class Prefix
      *          If true `pattern+exclude` are combined as (e.g, `/(?!api(?:/|$)|blog(?:/|$)|admin(?:/|$)).*'`).
      *
      * @throws RouterException If the provided error handler is not a valid callable.
-     * @see https://luminova.ng/docs/0.0.0/routing/dynamic-uri-pattern
-     * @see https://luminova.ng/docs/0.0.0/attributes/uri-prefix
+     * @link https://luminova.ng/docs/0.0.0/routing/dynamic-uri-segment-routing
+     * @link https://luminova.ng/docs/0.0.0/attributes/http-class-scope-uri-prefix-attr
      * 
      * @signature - $onError Signature:
      * 

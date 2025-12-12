@@ -21,6 +21,9 @@ use Luminova\Base\AbstractCache;
 use Luminova\Exceptions\CacheException;
 use Luminova\Exceptions\RuntimeException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/caching/redis-cache
+ */
 final class RedisCache extends AbstractCache
 {
     /**

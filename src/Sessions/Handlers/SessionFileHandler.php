@@ -64,7 +64,7 @@ class SessionFileHandler extends AbstractSessionHandler
      * @throws RuntimeException if failed to create session save path, 
      *                          path is not writable or an error occurred.
      * 
-     * @see https://luminova.ng/docs/0.0.0/sessions/filesystem-handler
+     * @link https://luminova.ng/docs/0.0.0/sessions/filesystem-session-handler
      */
     public function __construct(?string $filePath = null, array $options = [])
     {

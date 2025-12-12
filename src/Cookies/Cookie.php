@@ -18,6 +18,9 @@ use Luminova\Base\AbstractCookie;
 use Luminova\Exceptions\CookieException;
 use Luminova\Interface\{ArrayableInterface, CookieInterface};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/cookies/cookie-handling
+ */
 class Cookie extends AbstractCookie implements CookieInterface, Stringable, ArrayableInterface
 {
     /**

@@ -41,6 +41,8 @@ use Luminova\Interface\PromiseInterface;
  * // or
  * // $deferred->reject(new Exception('Something went wrong'));
  * ```
+ *
+ * @see https://luminova.ng/docs/0.0.0/promise-object-resolvers/deferred-promise
  */
 final class Deferred
 {

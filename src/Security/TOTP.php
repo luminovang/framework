@@ -21,6 +21,9 @@ use \Endroid\QrCode\{
     Writer\SvgWriter
 };
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/security-validations/totp-authentication
+ */
 final class TOTP
 {
     /**
@@ -206,7 +209,7 @@ final class TOTP
      * Generate a QR code and output it as PNG or SVG.
      * 
      * @param int $size Size of each QR code "block" in pixels.
-     * @param string $output Output format: 'png', 'svg', 'base64', etc.
+     * @param 'png'|'svg'|'base64' $output Output format: 'png', 'svg', 'base64', etc.
      * 
      * @return string|null Return the generated QR code in the desired format.
      */

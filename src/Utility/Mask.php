@@ -11,6 +11,9 @@ declare(strict_types=1);
  */
 namespace Luminova\Utility;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/values-masking
+ */
 final class Mask
 {
 	/**

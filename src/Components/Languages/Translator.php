@@ -17,6 +17,9 @@ use Luminova\Exceptions\NotFoundException;
 use Luminova\Interface\LazyObjectInterface;
 use function Luminova\Funcs\locale;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/localizations/application-text-translation
+ */
 final class Translator implements LazyObjectInterface
 {
     /**

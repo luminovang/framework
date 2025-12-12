@@ -22,6 +22,9 @@ use Luminova\Exceptions\StorageException;
 use Luminova\Sessions\Managers\SessionManager;
 use function Luminova\Funcs\make_dir;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/http-request-handling/file-uploader
+ */
 final class Uploader
 {
     /**

@@ -163,6 +163,8 @@ use Luminova\Exceptions\{
  * - {@see Builder::debug()}
  * - {@see Builder::getDebug()}
  * - {@see Builder::dumpDebug()}
+ *
+ * @see https://luminova.ng/docs/0.0.0/database-classes/query-builder
  */
 final class Builder implements LazyObjectInterface
 {  
@@ -6463,6 +6465,8 @@ final class Builder implements LazyObjectInterface
      * 
      * $tbl->free();
      * ```
+     *
+     * @see https://luminova.ng/docs/0.0.0/database-classes/query-builder#lmv-docs-transaction
      */
     public function transaction(int $flags = 0, ?string $name = null): bool 
     {

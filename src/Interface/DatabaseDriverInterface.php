@@ -23,8 +23,8 @@ interface DatabaseDriverInterface
      * Initialize database driver constructor for configurations.
      *
      * @param AbstractConfig $config The core database connection configuration.
-     * @see https://luminova.ng/docs/0.0.0/configs/database
-     * @see https://luminova.ng/docs/0.0.0/database/drivers
+     * @link https://luminova.ng/docs/0.0.0/application-configurations/database
+     * @link https://luminova.ng/docs/0.0.0/database-classes/establishing-connection
      */
     public function __construct(AbstractConfig $config);
 
@@ -39,8 +39,8 @@ interface DatabaseDriverInterface
      *                         the database instance on first creation.
      *
      * @return DatabaseDriverInterface Returns the singleton instance of the database wrapper.
-     * @see https://luminova.ng/docs/0.0.0/configs/database
-     * @see https://luminova.ng/docs/0.0.0/database/drivers
+     * @link https://luminova.ng/docs/0.0.0/application-configurations/database
+     * @link https://luminova.ng/docs/0.0.0/database-classes/establishing-connection
      */
     public static function getInstance(AbstractConfig $config): DatabaseDriverInterface;
 
@@ -194,7 +194,7 @@ interface DatabaseDriverInterface
      *               does not exist, or an array containing all settings if $property
      *               is null.
      *
-     * @see https://luminova.ng/docs/0.0.0/database/drivers
+     * @link https://luminova.ng/docs/0.0.0/database-classes/establishing-connection
      */
     public function getConfig(?string $property): mixed;
 
@@ -822,7 +822,7 @@ interface DatabaseDriverInterface
      * @return mixed|false Return the result based on the specified mode and return type.
      * @throws DatabaseException Throw if an error occurs.
      * 
-     * @see https://luminova.ng/docs/0.0.0/variables/helper - See documentation for database return modes.
+     * @link https://luminova.ng/docs/0.0.0/global-helpers/global-defined-constants#lmv-docs-database-result-return-modes - See documentation for database return modes.
      */
     public function getResult(int $returnMode = RETURN_ALL, int $fetchAS = FETCH_OBJ): mixed;
 
@@ -942,7 +942,7 @@ interface DatabaseDriverInterface
      * @throws DatabaseException If fetching fails.
      *
      * @see self::fetchAllObject()
-     * @link https://luminova.ng/docs/0.0.0/database/drivers
+     * @link https://luminova.ng/docs/0.0.0/database-classes/establishing-connection
      */
     public function fetchObject(?string $class = null, mixed ...$arguments): ?object;
 
@@ -962,7 +962,7 @@ interface DatabaseDriverInterface
      * @return array<int,T> Returns a list of hydrated class instances.
      * @throws DatabaseException If fetching fails.
      *
-     * @link https://luminova.ng/docs/0.0.0/database/drivers
+     * @link https://luminova.ng/docs/0.0.0/database-classes/establishing-connection
      */
     public function fetchAllObject(?string $class = null, mixed ...$arguments): array;
 

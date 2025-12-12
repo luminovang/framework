@@ -13,6 +13,9 @@ namespace Luminova\Utility;
 
 use Luminova\Exceptions\InvalidArgumentException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/events
+ */
 final class Event
 {
     /**

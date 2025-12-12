@@ -21,6 +21,9 @@ use Luminova\Utility\Mime;
 use Luminova\Storage\Filesystem;
 use function Luminova\Funcs\make_dir;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/caching/view-template-caching
+ */
 final class ViewCache
 {
     /**

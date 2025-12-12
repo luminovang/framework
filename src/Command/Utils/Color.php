@@ -36,6 +36,8 @@ use Luminova\Command\Utils\Text;
  * @method static ?string bgcGreen() Returns the ANSI code for background green (e.g., '42').
  * @method static ?string bgcWhite() Returns the ANSI code for background white (e.g., '47').
  * @method static ?string bgcCyan() Returns the ANSI code for background cyan (e.g., '46').
+ *
+ * @see https://luminova.ng/docs/0.0.0/cli-tools/color-formatting-utility
  */
 final class Color
 {

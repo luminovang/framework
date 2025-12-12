@@ -86,7 +86,7 @@ class Sodium implements EncryptionInterface
      *
      * @see  Luminova\Security\Encryption\Crypter
      *       Helper class that applies application-level encryption configuration.
-     * @link https://luminova.ng/docs/0.0.0/encryption/driver Documentation.
+     * @link https://luminova.ng/docs/0.0.0/encryptions/encryption-driver Documentation.
      */
     public function __construct(?string $key = null)
     {
@@ -385,7 +385,7 @@ class Sodium implements EncryptionInterface
     /**
      * Decode cypher message.
      * 
-     * @return array|null Return cypher payload.
+     * @return array{cipher: string, isLegacy: bool, nonce: string}|null Return cypher payload.
      * @throws EncryptionException
      */
     private function decode(): array

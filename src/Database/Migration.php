@@ -11,6 +11,9 @@ declare(strict_types=1);
  */
 namespace Luminova\Database;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/database-classes/migration-operation-class
+ */
 abstract class Migration 
 {
     /**

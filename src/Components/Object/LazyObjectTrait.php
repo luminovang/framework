@@ -21,6 +21,8 @@ use Luminova\Components\Object\Helpers\LazyDynamicTrait;
 
 /**
  * @mixin LazyDynamicTrait
+ *
+ * @see https://luminova.ng/docs/0.0.0/components/lazy-object-trait
  */
 trait LazyObjectTrait
 {

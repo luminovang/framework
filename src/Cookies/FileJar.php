@@ -24,6 +24,9 @@ use Luminova\Exceptions\CookieException;
 use Luminova\Interface\{ArrayableInterface, CookieJarInterface};
 use function Luminova\Funcs\make_dir;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/cookies/cookie-filejar-handling
+ */
 class FileJar extends AbstractCookie implements CookieJarInterface, Stringable, Countable, ArrayableInterface
 {
     /**

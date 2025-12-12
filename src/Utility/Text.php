@@ -17,6 +17,9 @@ use \DOMElement;
 use \Normalizer;
 use \DOMDocument;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/text-normalizer
+ */
 final class Text
 {
 	/**

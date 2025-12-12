@@ -49,6 +49,8 @@ use Luminova\Utility\Validator;
  *     pingOnFailure: string|null,
  *     interval: array{timezone: string, format: string}
  * }
+ *
+ * @see https://luminova.ng/docs/0.0.0/abstract-classes/base-filesystem-task-scheduler
  */
 abstract class AbstractTaskScheduler
 {

@@ -35,6 +35,8 @@ use Luminova\Exceptions\{ErrorCode, RuntimeException, InvalidArgumentException};
  * @method static void debug(string $message, array $context = []) Logs developer-focused debugging information.
  * @method static void phpError(string $message, array $context = []) Logs a PHP runtime error.
  * @method static void php(string $message, array $context = []) Alias for `phpError`, logs PHP-related issues.
+ *
+ * @see https://luminova.ng/docs/0.0.0/error-logging/logger-utilit
  */
 final class Logger
 {
@@ -365,7 +367,7 @@ final class Logger
      * the newest log entries are skipped before returning results.
      *
      * @param string|int $level Log level identifier or numeric value.
-     * @param int $mode Read mode:
+     * @param 1|2|3 $mode Read mode:
      *        - Logger::READ_MODE_TAIL Returns latest log entries using (default behavior)
      *        - Logger::READ_MODE_STREAM Streams entire file sequentially
      *        - Logger::READ_MODE_FOLLOW Live stream of appended log entries

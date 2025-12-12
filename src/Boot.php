@@ -43,7 +43,7 @@ use function substr;
  * - {@see Boot::cli()}      Bootstrap the application for CLI commands.
  * - {@see Boot::autoload()} Resolve and initialize the application autoloader.
  *
- * @see https://luminova.ng/docs/0.0.0/boot/autoload
+ * @link https://luminova.ng/docs/0.0.0/boot/autoload
  */
 final class Boot
 {
@@ -747,7 +747,7 @@ final class Boot
 
         if (
             self::$phpvci === [] 
-            || (self::$phpvci['status'] ?? 0) >= 0
+            || (self::$phpvci['status'] ?? 0) !== 0
         ) {
             return;
         }

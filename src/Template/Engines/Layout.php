@@ -29,6 +29,8 @@ use Luminova\Exceptions\BadMethodCallException;
  * 
  * @mixin \Luminova\Template\View Instance of view class object (e.g, $this->getOptions()).
  * @mixin \Luminova\Foundation\Core\AbstractApplication Instance of Application class object (e.g, $this->app->appMethod()).
+ *
+ * @see https://luminova.ng/docs/0.0.0/templates/php-template-layout-engine
  */
 final class Layout implements Stringable
 {

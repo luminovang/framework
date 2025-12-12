@@ -39,7 +39,7 @@ use Luminova\Exceptions\UnexpectedValueException;
  * Static model calls and instantiated model objects may have different
  * execution flows but follow the same configured return behavior.
  * 
- * @link https://luminova.ng/docs/0.0.0/base/database-model
+ * @link https://luminova.ng/docs/0.0.0/abstract-classes/base-database-models
  *
  * @example - Examples:
  * ```php

@@ -334,7 +334,7 @@ trait AbstractCacheTrait
      * @param bool $lock  When true, marks the item as locked (default: false).
      * @param bool $reload When true, reloads storage before building the payload (default: false).
      *
-     * @return array<string,mixed>|null Returns the payload array, or null when encoding fails.
+     * @return array{x: int|null, i: array|string, t: int, s: int, e: bool, b: bool, l: bool, d: false, h: string|null}|null Returns the payload array, or null when encoding fails.
      */
     protected function onSetItem(
         mixed $content, 
@@ -464,7 +464,7 @@ trait AbstractCacheTrait
      *
      * @param mixed $data Value to encode.
      *
-     * @return array|string|false Encoded string on success, or false when igbinary is required but unavailable.
+     * @return array{type: 'O'|'M', raw: mixed}|string|false Encoded string on success, or false when igbinary is required but unavailable.
      */
     protected function encode(mixed $data): array|string|bool
     {
@@ -650,10 +650,15 @@ trait AbstractCacheTrait
      * Returns null when the item is expired and a callback is provided, or after
      * calling the callback (the callback consumes the result).
      *
-     * @param array<string,mixed>  $result  Raw result entry with at minimum `'key'` and `'value'` fields.
+     * @param array{
+     *     key: string,
+     *     value: array{i?: mixed, x?: int, t?: int, s?: int, b?: bool, e?: bool}|null,
+     *     cas?: int|float|null,
+     *     flags?: int|null
+     * }  $result  Raw result entry with at minimum `'key'` and `'value'` fields.
      * @param callable|null  $onItem  When set, is called with `($this, $item)` and null is returned (default: null).
      *
-     * @return array<string,mixed>|null Normalized item array, or null when the callback consumed the result.
+     * @return array{key: string, value: mixed, cas?: int|float, flags?: int}|null Normalized item array, or null when the callback consumed the result.
      */
     protected function onItem(array $result, ?callable $onItem = null): ?array 
     {
@@ -712,7 +717,7 @@ trait AbstractCacheTrait
      * @param DateTimeInterface|DateInterval|int|null   $expiration Expiry specification (passed to `ttlToSeconds()`).
      * @param bool $lock When true, marks the item as locked (default: false).
      *
-     * @return array<string,mixed> Cache payload with keys:
+     * @return array{x: int|null, i: array|string, t: int, s: int, e: bool, b: bool, l: bool, d: false, h: string|null} Cache payload with keys:
      *         `_t` (timestamp), `_x` (ttl), `_i` (data), `_b` (igbinary),
      *         `_e` (base64 flag), `_s` (serializer), `_l` (lock), `_d` (decoded flag), `_h` (storage hash).
      */
@@ -740,9 +745,19 @@ trait AbstractCacheTrait
      *
      * Returns null when `$item` is empty.
      *
-     * @param array<string,mixed> $item Internal cache payload.
+     * @param array{i?: mixed, x?: int, l?: bool, h?: string, e?: bool, d?: bool, b?: bool, t?: int, s?: int} $item Internal cache payload.
      *
-     * @return array<string,mixed>|null Associative metadata array with keys:
+     * @return array{
+     *     data: mixed,
+     *     ttl: int,
+     *     lock: bool,
+     *     hash: string|null,
+     *     base64: bool,
+     *     decoded: bool,
+     *     igbinary: bool,
+     *     timestamp: int,
+     *     serializer: int
+     * }|null Associative metadata array with keys:
      *         `timestamp`, `ttl`, `data`, `igbinary`, `encoding`, `serializer`, `lock`, `decoded`, `hash`;
      *         or null when `$item` is empty.
      */
@@ -772,9 +787,19 @@ trait AbstractCacheTrait
      * one second before the stored creation time (or the current time minus one
      * second), to clearly signal the item is not a live entry.
      *
-     * @param array<string,mixed> $metadata Partial metadata from the original (expired/missing) payload.
+     * @param array{x?: int, l?: bool, t?: int} $metadata Partial metadata from the original (expired/missing) payload.
      *
-     * @return array<string,mixed> Normalized metadata array (see `toMetadata()`).
+     * @return array{
+     *     data: mixed,
+     *     ttl: int,
+     *     lock: bool,
+     *     hash: string|null,
+     *     base64: bool,
+     *     decoded: bool,
+     *     igbinary: bool,
+     *     timestamp: int,
+     *     serializer: int
+     * } Normalized metadata array (see `toMetadata()`).
      */
     protected function createEmptyCacheItem(array $metadata): array
     {
@@ -1130,7 +1155,7 @@ trait AbstractCacheTrait
     /**
      * Raw decode.
      *
-     * @param array $data
+     * @param array{type?: 'O'|'M', raw?: mixed} $data
      * 
      * @return mixed
      */

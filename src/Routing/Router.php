@@ -49,6 +49,9 @@ use Luminova\Interface\{
     ResponseInterface as HttpResponseInterface
 };
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/routing/routing-resolution-overview
+ */
 final class Router implements RouterInterface
 {
     /**
@@ -474,6 +477,8 @@ final class Router implements RouterInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @see https://luminova.ng/docs/0.0.0/routing/routing-resolution-overview#lmv-docs-addnamespace
      */
     public function addNamespace(string $namespace): self
     {
@@ -488,6 +493,8 @@ final class Router implements RouterInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @see https://luminova.ng/docs/0.0.0/routing/routing-resolution-overview#lmv-docs-run
      */
     public function run(): void
     {
@@ -1534,7 +1541,7 @@ final class Router implements RouterInterface
      * @return string Return normalized regular expression patterns.
      * 
      * @internal Used in routing system and attribute compiling
-     * @see https://luminova.ng/docs/0.0.0/routing/dynamic-uri-placeholder
+     * @link https://luminova.ng/docs/0.0.0/routing/dynamic-uri-segment-pattern-placeholder
      */
     public static function toPatterns(string $input, bool $cli = false): string
     {
@@ -2017,7 +2024,7 @@ final class Router implements RouterInterface
                         $e->getMessage(),
                         '<highlight>feature.route.dependency.injection</highlight>',
                         ', or remove arguments method signature',
-                        '<link>https://luminova.ng/docs/0.0.0/routing/dependency-injection</link>'
+                        '<link>https://luminova.ng/docs/0.0.0/routing/controllers-dependency-injection</link>'
                     ) : $e->getMessage();
 
                 (new RouterException($message, $e->getCode(), $e->getPrevious()))

@@ -19,6 +19,9 @@ use Luminova\Exceptions\JsonException;
 use Luminova\Exceptions\RuntimeException;
 use Luminova\Exceptions\InvalidArgumentException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/storages-files-directories/file-stream
+ */
 class Stream implements Stringable
 {
     /**

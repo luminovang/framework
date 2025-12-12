@@ -11,6 +11,9 @@ declare(strict_types=1);
  */
 namespace Luminova\Http;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/http-request-handling/http-status-codes
+ */
 final class HttpStatus
 {
     // Generic

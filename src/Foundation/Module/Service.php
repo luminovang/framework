@@ -23,6 +23,8 @@ use function Luminova\Funcs\{
 
 /**
  * @template T of object
+ *
+ * @see https://luminova.ng/docs/0.0.0/boot/service
  */
 final class Service
 {
@@ -193,6 +195,8 @@ final class Service
      * 
      * @return object<T> Return object instance service class, null otherwise.
      * @throws RuntimeException If service already exist or unable to initiate class.
+    *
+    * @see https://luminova.ng/docs/0.0.0/boot/service#lmv-docs-add
     */
     public static function add(string|object $service, mixed ...$arguments): object
     {

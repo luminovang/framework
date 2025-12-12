@@ -53,7 +53,7 @@ final class Commands
     /**
      * Get all available commands.
      * 
-     * @return array<string,array<string,mixed>> Return all available commands and their information.
+     * @return array<string, array{name: string, group: string, description: string, aliases?: array, usages: array<int|string, string>, options: array<string, string>, examples: array<int|string, string>, deprecated: bool}> Return all available commands and their information.
      */
     public static function getCommands(): array 
     {
@@ -68,7 +68,7 @@ final class Commands
      * 
      * @param string $group The command group.
      * 
-     * @return array<string,mixed> Return a specific command information.
+     * @return array{name: string, group: string, description: string, aliases?: array, usages: array<int|string, string>, options: array<string, string>, examples: array<int|string, string>, deprecated: bool}|array{} Return a specific command information.
      */
     public static function get(string $group): array 
     {

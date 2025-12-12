@@ -33,6 +33,9 @@ use Luminova\Storage\{Archive, Filesystem};
 use Luminova\Security\Encryption\Driver\Openssl;
 use Luminova\Exceptions\{FileException, RuntimeException, InvalidArgumentException};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/error-logging/nova-logger
+ */
 class NovaLogger extends AbstractLogger
 {
     /**
@@ -510,6 +513,8 @@ class NovaLogger extends AbstractLogger
      *
      * @return void
      * @throws RuntimeException If encryption fails in a non-production environment.
+     *
+     * @see https://luminova.ng/docs/0.0.0/error-logging/remote-logging
      */
     public function remote(string $url, string $message, array $context = []): void 
     {
@@ -1230,7 +1235,7 @@ class NovaLogger extends AbstractLogger
      * @param string $message Primary log message content.
      * @param array<string,mixed> $context Optional context data to include.
      *
-     * @return array|null Return remote message payload for remote transport or null if failed to sign.
+     * @return array{app: string, host: string, version: string, message: string, context: array<string, mixed>, tracer: array, level: string, name: string, env: 'CLI'|'HTTP', script?: string, command?: string, args?: list<string>, php?: string, url?: string, method?: string, referer?: string|null, agent?: string, ipaddress?: string}|array{data: string}|null Return remote message payload for remote transport or null if failed to sign.
      */
     protected function toRemotePayload(string $message, array $context): ?array 
     {

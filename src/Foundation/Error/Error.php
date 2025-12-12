@@ -29,6 +29,9 @@ use Luminova\Template\Response;
 use Luminova\Exceptions\ErrorCode;
 use Luminova\Exceptions\{ErrorException, RuntimeException, LuminovaException};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/error-handling/error-reporting
+ */
 final class Error
 {
     /**

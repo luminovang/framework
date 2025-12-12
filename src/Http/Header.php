@@ -22,6 +22,9 @@ use Luminova\Interface\LazyObjectInterface;
 use function Luminova\Funcs\http_status_header;
 use Luminova\Exceptions\{RuntimeException, InvalidArgumentException};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/http-request-handling/header-variables
+ */
 class Header implements LazyObjectInterface, Countable
 {
     /**
@@ -755,8 +758,7 @@ class Header implements LazyObjectInterface, Countable
     ): bool 
     {
         $origin = self::findOriginDomain(
-            rejectEmptyOrigin: Runtime::isProduction() 
-                && Security::$forbidEmptyOrigin
+            rejectEmptyOrigin: Security::$forbidEmptyOrigin
         );
 
         if ($origin === null) {

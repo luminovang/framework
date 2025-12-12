@@ -15,6 +15,8 @@ use Luminova\Exceptions\InvalidArgumentException;
 
 /**
  * Defines various logging levels used for categorizing log messages.
+ *
+ * @see https://luminova.ng/docs/0.0.0/error-logging/log-levels
  */
 final class LogLevel
 {

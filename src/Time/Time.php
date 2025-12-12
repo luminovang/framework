@@ -22,6 +22,9 @@ use Luminova\Config\Env;
 use Luminova\Exceptions\RuntimeException;
 use Luminova\Exceptions\DateTimeException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/datetime/datetime-immutable
+ */
 class Time extends DateTimeImmutable implements Stringable
 {
     /**
@@ -108,7 +111,11 @@ class Time extends DateTimeImmutable implements Stringable
             $timezone ?? Env::get('app.timezone', self::UTC_TIMEZONE)
         );
 
-        if ($datetime !== '' && !self::isAbsolute($datetime)) {
+        if (
+            $datetime !== ''
+            && !self::isAbsolute($datetime) 
+            && self::isRelative($datetime)
+        ) {
             $datetime = self::fromRelative($datetime, $this->timezone)
                 ->format('Y-m-d H:i:s.u');
         }
@@ -567,7 +574,6 @@ class Time extends DateTimeImmutable implements Stringable
      * @return bool True if $minutes or more have passed, false otherwise.
      * @throws DateTimeException If the datetime cannot be resolved to a valid timestamp.
      */
-
     public static function passed(
         DateTimeImmutable|string|int $datetime,
         int $minutes,
@@ -575,32 +581,22 @@ class Time extends DateTimeImmutable implements Stringable
     ): bool 
     {
         if (is_numeric($datetime)) {
-            if ($datetime < $minutes) {
-                return false;
+            $timestamp = (int) $datetime;
+        } else {
+            if (!$datetime instanceof DateTimeImmutable) {
+                $datetime = self::fromFormat(self::DATETIME_FORMAT, $datetime, $timezone);
+
+                if ($datetime === false) {
+                    throw new DateTimeException('Invalid datetime specified.');
+                }
             }
 
-            $datetime = self::fromTimestamp((int) $datetime, $timezone);
-        } elseif (!$datetime instanceof DateTimeImmutable) {
-            $datetime = self::fromFormat(self::DATETIME_FORMAT, $datetime, $timezone);
+            $timestamp = $datetime->getTimestamp();
         }
 
-        $timestamp = $datetime->getTimestamp();
+        $elapsed = self::now($timezone)->getTimestamp() - $timestamp;
 
-        if (!$timestamp) {
-            throw new DateTimeException(
-                "Invalid datetime '{$datetime}' specified"
-            );
-        }
-
-        $interval = self::now($timezone)->diff($datetime);
-
-        if ($interval->invert) {
-            return false;
-        }
-
-        $difference = $interval->days * 1440 + $interval->h * 60 + $interval->i;
-
-        return $difference >= $minutes;
+        return $elapsed >= 0 && $elapsed >= $minutes * 60;
     }
 
     /**
@@ -637,7 +633,7 @@ class Time extends DateTimeImmutable implements Stringable
      * @param string|int $end The end date/time or Unix timestamp.
      * @param bool $decimal Whether to return a fractional result when
      *                           applicable. Defaults to false.
-     * @param string $unit The unit for the returned duration. Supported
+     * @param 'second'|'seconds'|'minute'|'minutes'|'hour'|'hours'|'day'|'days'|'week'|'weeks' $unit The unit for the returned duration. Supported
      *                           values are `seconds`, `minutes`, `hours`, `days`,
      *                           and `weeks`, including singular forms.
      *
@@ -742,7 +738,7 @@ class Time extends DateTimeImmutable implements Stringable
      *
      * @param string|int $start The start date/time or Unix timestamp.
      * @param string|int $end The end date/time or Unix timestamp.
-     * @param bool $shortName If true use shart name (e.g, `s`, `m`, `d`).
+     * @param bool $shortName If true use short name (e.g, `s`, `m`, `d`).
      *
      * @return string The formatted duration.
      * @throws DateTimeException If either date/time value is invalid.

@@ -21,6 +21,9 @@ use \Psr\Http\Message\StreamInterface;
 use Luminova\Exceptions\{ErrorCode, RuntimeException, BadMethodCallException, InvalidArgumentException};
 use function Luminova\Funcs\array_merge_result;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/process
+ */
 class Process
 {
     /**

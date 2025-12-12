@@ -26,6 +26,8 @@ use Luminova\Database\Driver\Helpers\AbstractDatabaseDriver;
 
 /**
  * @implements DatabaseDriverInterface<PDO>
+ *
+ * @see https://luminova.ng/docs/0.0.0/database-classes/pdo-driver-class
  */
 final class PdoDriver extends AbstractDatabaseDriver implements DatabaseDriverInterface 
 {
@@ -767,7 +769,7 @@ final class PdoDriver extends AbstractDatabaseDriver implements DatabaseDriverIn
      * Fetch query results as instances of a specified class.
      *
      * @param class-string|null $class Class name used for result hydration..
-     * @param int $returnMode Result fetch mode.
+     * @param 0|6|9 $returnMode Result fetch mode.
      * @param array $arguments Constructor arguments passed to the class constructor.
      *
      * @return object|array|null Returns a hydrated object, an array of objects,

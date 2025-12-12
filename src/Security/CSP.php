@@ -28,7 +28,7 @@ use Luminova\Exceptions\InvalidArgumentException;
  * This class does not validate directive names or values.
  * It assumes the caller provides valid CSP syntax.
  * 
- * @see https://luminova.ng/docs/0.0.0/security/csp
+ * @link https://luminova.ng/docs/0.0.0/security-validations/content-security-policy
  */
 class CSP 
 {
@@ -250,7 +250,7 @@ class CSP
      * Automatically generates a random hash if `$hash` is not provided.
      *
      * @param string $directive Directive name (e.g., 'script-src', 'style-src').
-     * @param string $algo Hash algorithm ('sha256', 'sha384', 'sha512').
+     * @param 'sha256'|'sha384'|'sha512' $algo Hash algorithm ('sha256', 'sha384', 'sha512').
      * @param string|null $hash Optional Base64-encoded hash. If null, a random hash is generated.
      *
      * @return self Returns the instance of CSP class.

@@ -17,6 +17,9 @@ use Luminova\Interface\AwaitableInterface;
 use Luminova\Components\Future\{ProcessFuture, FiberFuture};
 use Luminova\Exceptions\{RuntimeException, InvalidArgumentException};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/components/async-await-fiber
+ */
 final class Async
 {
     /**
@@ -547,6 +550,8 @@ final class Async
      *     $results[] = Async::await($task);
      * }
      * ```
+     *
+     * @see https://luminova.ng/docs/0.0.0/components/async-await-fiber#lmv-docs-await
      */
     public static function await(AwaitableInterface|Fiber|callable $task, int $timeout = 0, float|int $delay = 0.1): mixed
     {
@@ -586,14 +591,16 @@ final class Async
 
             uwait($delay);
 
-            Fiber::suspend();
+            if (Fiber::getCurrent() !== null) {
+                Fiber::suspend();
+            }
         }
 
         return $task->getReturn();
     }
 
     /**
-     * Executes a given callback function after a specified timeout in milliseconds.
+     * Executes a given callback function after a specified timeout in seconds.
      *
      * This method runs the callback asynchronously using a Fiber and handles any
      * errors that occur during execution by throwing a `RuntimeException`.
@@ -610,16 +617,14 @@ final class Async
      * 
      * Async::setTimeout(function () {
      *    echo "Timeout executed at: " . date('H:i:s') . "\n";
-     * }, 2000);
-     * 
+     * }, 2);
+     *
      * echo "End\n";
      * ```
      */
     public static function setTimeout(callable $callback, float|int $seconds): void
     {
-        $fiber = new Fiber(function () use ($callback, $seconds) {
-            Fiber::suspend();
-            uwait($seconds); 
+        $fiber = new Fiber(function () use ($callback) {
             try{
                 $callback();
             }catch(Throwable $e){
@@ -631,10 +636,8 @@ final class Async
             }
         });
     
+        uwait($seconds);
         $fiber->start();
-        uwait($seconds); 
-
-        $fiber->resume();
     }
 
     /**
@@ -705,57 +708,61 @@ final class Async
      *
      * @param (callable(mixed $result, string $id):void)|null $callback Optional callback function 
      *              to be called after each task completes.
-     * @param float|int|null $delay Optional delay in microseconds between checking task states.
+     * @param float|int|null $delay Optional delay in seconds between checking task states.
      *                        If null, tasks are executed immediately without delays.
      *
      * @return void
      */
-    private function execute(?callable $callback = null, float|int $delay = 0): void
+    private function execute(?callable $callback = null, float|int|null $delay = null): void
     {
         $this->isRunning = true;
         $this->result[bin2hex(random_bytes(4))] = Fiber::getCurrent();
 
-        while (!$this->isEmpty()) {
-            foreach ($this->tasks as $id => $task) {
-                if($task === null){
-                    $this->dequeue($id);
-                    continue;
-                }
-
-                $finished = false;
-
-                if($delay === null){
-                    $this->result[$id] = self::await($task);
-                    $finished = true;
-                }else{
-                    $task = ($task instanceof Fiber) ? $task : new Fiber($task);
-
-                    if (!$task->isStarted()) {
-                        $task->start();
-                    } elseif ($task->isSuspended()) {
-                        $task->resume();
+        try {
+            while (!$this->isEmpty()) {
+                foreach ($this->tasks as $id => $task) {
+                    if($task === null){
+                        $this->dequeue($id);
+                        continue;
                     }
 
-                    if ($task->isTerminated()) {
-                        $this->result[$id] = $task->getReturn();
+                    $finished = false;
+
+                    if($delay === null){
+                        $this->result[$id] = self::await($task, delay: 0);
                         $finished = true;
-                    }    
-                }
+                    }else{
+                        if (!$task instanceof Fiber) {
+                            $task = $this->tasks[$id] = new Fiber($task);
+                        }
 
-                if($finished){
-                    $this->dequeue($id);
+                        if (!$task->isStarted()) {
+                            $task->start();
+                        } elseif ($task->isSuspended()) {
+                            $task->resume();
+                        }
 
-                    if ($callback !== null) {
-                        $callback($this->result[$id], $id);
+                        if ($task->isTerminated()) {
+                            $this->result[$id] = $task->getReturn();
+                            $finished = true;
+                        }
+                    }
+
+                    if($finished){
+                        $this->dequeue($id);
+
+                        if ($callback !== null) {
+                            $callback($this->result[$id], $id);
+                        }
                     }
                 }
+
+                $this->reindex();
+                uwait($delay ?? 0);
             }
-
-            $this->reindex();
-            uwait($delay ?? 0);
+        } finally {
+            $this->isRunning = false;
         }
-
-        $this->isRunning = false;
     }
 
     /**

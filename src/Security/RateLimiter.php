@@ -30,6 +30,9 @@ use Luminova\Exceptions\RuntimeException;
 use Luminova\Interface\LazyObjectInterface;
 use Luminova\Exceptions\InvalidArgumentException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/security-validations/rate-limiting
+ */
 class RateLimiter implements LazyObjectInterface
 {
     /**

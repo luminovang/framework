@@ -8,7 +8,7 @@ declare(strict_types=1);
  * @copyright (c) Nanoblock Technology Ltd
  * @license See LICENSE file
  * @link https://luminova.ng
- * @link https://luminova.ng/docs/0.0.0/http/response
+ * @link https://luminova.ng/docs/0.0.0/http-clients/http-client-response-object
  */
 namespace Luminova\Http\Message;
 

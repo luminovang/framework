@@ -41,8 +41,8 @@ use Luminova\Interface\{
  * 
  * @template T of Controller
  *
- * @link https://luminova.ng/docs/0.0.0/controllers/http-controller
- * @link https://luminova.ng/docs/0.0.0/templates/views
+ * @link https://luminova.ng/docs/0.0.0/abstract-controller-classes/base-http-controllers
+ * @link https://luminova.ng/docs/0.0.0/templates/template-view-rendering
  *
  * @example Return a response status:
  * ```php
@@ -124,7 +124,7 @@ abstract class AbstractController implements RoutableInterface
      * Lazily loaded template view object.
      *
      * @var View<LazyObjectInterface>
-     * @see https://luminova.ng/docs/0.0.0/templates/views
+     * @link https://luminova.ng/docs/0.0.0/templates/template-view-rendering
      */
     protected readonly LazyObjectInterface $tpl;
 
@@ -214,7 +214,7 @@ abstract class AbstractController implements RoutableInterface
      *
      * @see View::render() Render and send the view output.
      * @see View::view() Set the view template and content type.
-     * @link https://luminova.ng/docs/0.0.0/templates/views
+     * @link https://luminova.ng/docs/0.0.0/templates/template-view-rendering
      *
      * @example - Example:
      * ```php
@@ -357,7 +357,7 @@ abstract class AbstractController implements RoutableInterface
      *
      * @see View::contents() Render the view and return its output.
      * @see self::view() Render the view and send its output to the client.
-     * @link https://luminova.ng/docs/0.0.0/templates/views
+     * @link https://luminova.ng/docs/0.0.0/templates/template-view-rendering
      *
      * @example - Example:
      * ```php

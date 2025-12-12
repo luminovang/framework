@@ -220,8 +220,8 @@ class Session implements SessionInterface, LazyObjectInterface
      * @param SessionConfig $config Session configuration object (default: {@see SessionConfig}).
      *
      * @see self::setStorage() - To set a custom session storage name.
-     * @link https://luminova.ng/docs/0.0.0/sessions/session
-     * @link https://luminova.ng/docs/0.0.0/sessions/examples
+     * @link https://luminova.ng/docs/0.0.0/sessions/session-handling
+     * @link https://luminova.ng/docs/0.0.0/examples/session-integration
      *
      * @note The manager is configured automatically using the supplied session
      *     configuration.

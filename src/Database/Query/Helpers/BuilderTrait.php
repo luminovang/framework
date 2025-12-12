@@ -913,7 +913,7 @@ trait BuilderTrait
      * - `share`: Acquires a shared row lock that allows concurrent reads while
      *   preventing conflicting writes {@see self::lockForShare()}.
      *
-     * @param string $mode Lock mode: `update` or `share` (default: `update`).
+     * @param 'update'|'share' $mode Lock mode: `update` or `share` (default: `update`).
      *
      * @return self The current builder instance.
      *
@@ -1135,7 +1135,7 @@ trait BuilderTrait
      * @throws DatabaseException Throws if database connection failed.
      * @group QUERY_UTIL
      * 
-     * @see https://luminova.ng/docs/0.0.0/database/manager
+     * @link https://luminova.ng/docs/0.0.0/database-classes/backup-export-manager
      */
     public function manager(): Manager 
     {
@@ -1288,7 +1288,7 @@ trait BuilderTrait
      * @param ?string $operator Comparison operator (e.g., `=`, `<>`, `>=`, `LIKE`, etc.) or null for raw.
      * @param (Closure(Builder $static):mixed)|mixed $value The condition value to compare. 
      *              Can be scalar or array (for `Builder::INARRAY`).
-     * @param string|null $mode The clause mode. One of the supported modes (default: Builder::REGULAR`).
+     * @param 'RAW'|'REGULAR'|'CONJOIN'|'NESTED'|'AGAINST'|'INARRAY'|null $mode The clause mode. One of the supported modes (default: Builder::REGULAR`).
      *
      * @return self Returns instance for builder class.
      * @throws InvalidArgumentException If an unsupported mode is given or if `INARRAY` is used with an empty array.

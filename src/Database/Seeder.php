@@ -13,6 +13,9 @@ namespace Luminova\Database;
 
 use Luminova\Database\Query\Builder;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/database-classes/seeding-operation-class
+ */
 abstract class Seeder
 {
     /**

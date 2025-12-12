@@ -244,7 +244,7 @@ trait ClientServerTrait
     /**
      * Handle successful responses.
      *
-     * @param array $route The matched route details.
+     * @param array{method?: string, pattern?: string, callback?: callable, ...<array-key, mixed>} $route The matched route details.
      * @param Request $request The raw request data from the client.
      * 
      * @return string The constructed successful response.
@@ -532,7 +532,7 @@ trait ClientServerTrait
      * @param string $body The raw body content from the request.
      * @param string $boundary The boundary string.
      * 
-     * @return array The parsed files and fields.
+     * @return array<array-key, array{name: string|null, size: int, type: string, error: int, tmp_name?: string, content?: string}> The parsed files and fields.
      */
     protected function parseMultipartBody(array &$fields, string $body, string $boundary): array
     {
@@ -613,7 +613,7 @@ trait ClientServerTrait
     /**
      * Find the response for the given method and URI.
      *
-     * @param array $route The HTTP routes.
+     * @param array{method?: string, pattern?: string, callback?: callable, ...<array-key, mixed>} $route The HTTP routes.
      * @param string $uri The requested URI.
      * @param string $method HTTP request method
      * 

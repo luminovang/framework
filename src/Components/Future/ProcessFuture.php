@@ -874,8 +874,11 @@ final class ProcessFuture implements AwaitableInterface
                 return $pid;
             }
 
-            $response['response'] = ($this->cliHandler)($this->cliHandlerArgs);
-            $response['response'] = trim(ob_get_clean() ?: '');
+            $result = ($this->cliHandler)($this->cliHandlerArgs);
+            $output = ob_get_clean();
+
+            $response['output'] = ($output === false || $output === '') ? null : $output;
+            $response['response'] = $result ?? trim($response['output'] ?? '');
         } catch (Throwable $e) {
             $isError = true;
             $response['error'] = [

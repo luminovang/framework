@@ -392,7 +392,7 @@ abstract class LuminovaException extends Exception implements ExceptionInterface
      * @param Throwable $e The caught exception or error.
      * @param bool $stacktrace Wether to include stacktrace.
      * 
-     * @return array<string,mixed> Structured log context for tracing.
+     * @return array{class: class-string<Throwable>, file: string, line: int, trace?: array} Structured log context for tracing.
      */
     private static function getLogContext(Throwable $e, bool $stacktrace = true): array
     {

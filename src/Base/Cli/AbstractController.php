@@ -39,7 +39,7 @@ use Luminova\Interface\{RoutableInterface, LazyObjectInterface};
  * @property array|null $authentication {@inheritDoc}
  * @property AbstractApplication|null $app {@inheritDoc}
  * 
- * @see https://luminova.ng/docs/0.0.0/controllers/cli-controller
+ * @link https://luminova.ng/docs/0.0.0/abstract-controller-classes/base-routable-cli-command-controllers
  */
 abstract class AbstractController implements RoutableInterface
 {

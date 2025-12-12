@@ -16,6 +16,9 @@ use \Throwable;
 use Luminova\Interface\LazyObjectInterface;
 use Luminova\Exceptions\RuntimeException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/pipe-function-chains
+ */
 final class Pipeline implements LazyObjectInterface
 {
     /**

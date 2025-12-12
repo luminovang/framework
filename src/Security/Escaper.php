@@ -17,6 +17,8 @@ use function Luminova\Funcs\is_utf8;
 
 /**
  * @mixin \Laminas\Escaper\Escaper
+ *
+ * @see https://luminova.ng/docs/0.0.0/security-validations/input-escaping
  */
 final class Escaper
 {

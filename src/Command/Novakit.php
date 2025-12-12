@@ -28,6 +28,9 @@ use Luminova\Command\Consoles\{
     SchedulerWorker, Generators, TaskWorker, Authenticate, ClearWritable
 };
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/cli-tools/novakit-cli-executions
+ */
 final class Novakit 
 {
     /**

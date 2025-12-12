@@ -34,7 +34,7 @@ use Luminova\Exceptions\{LuminovaException, AIAgentException, RuntimeException, 
  * @method static OpenAI<\Luminova\Base\AbstractAiAgent> OpenAI(?string $baseUrl = null, ?string $apiKey = null, ?string $organization = null, ?string $project = null)
  * @method static Anthropic<\Luminova\Base\AbstractAiAgent> Anthropic(?string $baseUrl = null, ?string $apiKey = null, ?string $version = null, ?string $betaFeatures = null)
  * 
- * @link https://luminova.ng/docs/0.0.80/ai-agent/manager
+ * @link https://luminova.ng/docs/0.0.0/ai-agents/agent-proxy-utility
  */
 final class Agent
 {

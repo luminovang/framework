@@ -20,7 +20,7 @@ use Luminova\Exceptions\{AIAgentException, RuntimeException};
 /**
  * Ollama agent for the Luminova AI manager.
  *
- * @link https://luminova.ng/docs/0.0.80/ai-agent/ollama
+ * @link https://luminova.ng/docs/0.0.0/ai-agents/ollama-agent
  */
 class Ollama extends AbstractAiAgent
 {

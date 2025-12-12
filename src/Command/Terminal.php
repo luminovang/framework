@@ -25,6 +25,9 @@ use Luminova\Command\Utils\{Text, Color};
 use function Luminova\Funcs\{get_temp_file, list_to_array};
 use Luminova\Exceptions\{RuntimeException, InvalidArgumentException};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/cli-tools/terminal-io-utility
+ */
 final class Terminal
 {
     /**
@@ -794,7 +797,7 @@ final class Terminal
      * );
      * ```
      *
-     * @see https://luminova.ng/docs/0.0.0/security/validation
+     * @link https://luminova.ng/docs/0.0.0/security-validations/input-validation
      */
     public static function prompt(
         string $message, 
@@ -2215,58 +2218,73 @@ final class Terminal
     /**
      * Detect a working PHP CLI binary.
      *
-     * This method attempts to locate a working PHP CLI binary using multiple strategies:
-     * 1. The `PHP_BINARY` constant (the currently running PHP binary).
-     * 2. The `which php` shell command (Linux/macOS).
-     * 3. Common default PHP paths for Linux, macOS, and Windows environments.
+     * @param string|null $version PHP version to match, such as "8.2" or "8.2.4".
+     * @param bool $verify Whether to verify the chosen executable (default: true).
      *
-     * When `$test` is `true`, each candidate is verified by running `php -v` to ensure it is functional.
-     *
-     * @param bool $verify If true, test each candidate binary to ensure it runs (default: true).
-     * 
-     * @return string|null The full path to a usable PHP CLI executable, or null if none could be detected.
+     * @return string|null The path to the PHP binary, or null if no matching binary is found.
      */
     public static function whichPhp(?string $version = null, bool $verify = true): ?string
     {
-        $key = $version ? "php:0:1:{$version}" : "php:0:0:";
+        if ($version !== null && !preg_match('/^\d+(?:\.\d+){0,2}$/D', $version)) {
+            return null;
+        }
+
+        $key = 'which-php:' . ((int) $verify ). ':' . $version;
 
         if (isset(self::$paths[$key])) {
             return self::$paths[$key];
         }
 
-         if ($version === null && Runtime::isCommand()) {
-            $php = defined('PHP_BINARY') ? PHP_BINARY : null;
+        $current = (PHP_SAPI === 'cli') ? PHP_BINARY : null;
 
-            if ($php) {
-                return self::$paths[$key] = $php;
+        if (
+            $current 
+            && self::matchesPhpVersion(PHP_VERSION, $version)
+            && (!$verify || (is_file($current) && is_executable($current)))
+        ) {
+            return self::$paths[$key] = $current;
+        }
+
+        $candidates = [self::resolve('php'), $_SERVER['_'] ?? null];
+
+        if ($version !== null) {
+            $versioned = self::scanPathCandidates('php');
+            usort($versioned, static fn(array $a, array $b): int => $b['score'] <=> $a['score']);
+            $candidates = [...array_column($versioned, 'path'), ...$candidates];
+        }
+
+        foreach (array_unique($candidates) as $candidate) {
+            if (!$candidate || !is_file($candidate) || !is_executable($candidate)) {
+                continue;
             }
-        }
 
-        $php = $version 
-            ? self::resolve('php', false, true, $version) 
-            : self::resolve('php');
-
-        if(!$php){
-            $php = $_SERVER['_'] ?? null;
-
-            if (!$php || !str_contains($php, 'php') || !is_file($php)) {
-                return self::$paths[$key] = null;
+            if ($verify || $version !== null) {
+                $output = self::execute(escapeshellarg($candidate) . ' -v');
+                
+                if (
+                    !$output 
+                    || !preg_match('/^PHP (\d+\.\d+\.\d+)\S* \(cli\)/', $output[0] ?? '', $matches)
+                    || !self::matchesPhpVersion($matches[1], $version)
+                ) {
+                    continue;
+                }
             }
+
+            return self::$paths[$key] = $candidate;
         }
 
-        if(!$php){
-            return self::$paths[$key] = null;
-        }
+        return null;
+    }
 
-        if (!$verify) {
-            return self::$paths[$key] = $php;
-        }
-
-        if(self::isBinary($php)){
-            return self::$paths[$key] = $php;
-        }
-
-        return self::$paths[$key] = null;
+    /**
+     * Check that a PHP version begins with the requested version components.
+     */
+    private static function matchesPhpVersion(string $actual, ?string $requested): bool
+    {
+        return $requested === null
+            || $actual === $requested
+            || str_starts_with($actual, $requested . '.')
+            || str_starts_with($actual, $requested . '-');
     }
 
     /**
@@ -2394,7 +2412,7 @@ final class Terminal
      * @param array $arguments Command line arguments.
      * @param bool $controller is the controller command?.
      * 
-     * @return array<string,array> Return extracted command line arguments and options.
+     * @return array{arguments: list<string>, options: array<array-key, string|null>} Return extracted command line arguments and options.
      * @internal
      */
     public static function extract(array $arguments, $controller = false): array
@@ -4129,7 +4147,16 @@ final class Terminal
      * @param array $pipes
      * @param string $command
      * @param array $args
-     * @param array $options
+     * @param array{
+     *     async?: bool,
+     *     blocking?: bool,
+     *     mergeStderr?: bool,
+     *     timeout?: int,
+     *     cwd?: string|null,
+     *     env?: array|null,
+     *     options?: array|null,
+     *     throwOnError?: bool
+     * } $options
      * @param float $startTime
      * @param int $exitCode
      * @param string $output
@@ -4838,7 +4865,16 @@ final class Terminal
      * Open command pipe process.
      *
      * @param string $command
-     * @param array $options
+     * @param array{
+     *     async?: bool,
+     *     blocking?: bool,
+     *     mergeStderr?: bool,
+     *     timeout?: int,
+     *     cwd?: string|null,
+     *     env?: array|null,
+     *     options?: array|null,
+     *     throwOnError?: bool
+     * } $options
      * @param bool $throwOnError
      * @param array $pipes
      * 

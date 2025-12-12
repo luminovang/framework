@@ -29,6 +29,9 @@ use Luminova\Exceptions\{
     InvalidArgumentException
 };
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/abstract-classes/base-ai-agents
+ */
 abstract class AbstractAiAgent implements LazyObjectInterface, AIAgentInterface
 {
     /**
@@ -576,9 +579,7 @@ abstract class AbstractAiAgent implements LazyObjectInterface, AIAgentInterface
             return false;
         }
 
-        self::$isEnums['custom'] ??= enum_exists(BackedEnum::class);
-
-        if (self::$isEnums['custom'] && ($value instanceof BackedEnum)) {
+        if ($value instanceof BackedEnum) {
             return true;
         }
 

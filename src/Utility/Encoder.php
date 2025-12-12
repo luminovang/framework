@@ -16,6 +16,9 @@ use Luminova\Runtime;
 use Luminova\Config\Env;
 use Luminova\Exceptions\InvalidArgumentException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/encoder
+ */
 final class Encoder
 {
     /**
@@ -319,7 +322,7 @@ final class Encoder
 	 * - `sid5`      PHP session-style 5-bit Base32 variant
 	 *
 	 * @param string $input Raw binary input.
-	 * @param string|null $type Alphabet type (default: `rfc4648`).
+	 * @param 'rfc4648'|'crockford'|'sid5'|null $type Alphabet type (default: `rfc4648`).
 	 *
 	 * @return string Return Base32 encoded string.
 	 * @throws InvalidArgumentException If type is unknown.
@@ -402,7 +405,7 @@ final class Encoder
 	 * - `sid5`      PHP session-style 5-bit Base32 variant
 	 *
 	 * @param string $input Base32 encoded string.
-	 * @param string|null $type Alphabet type used during encoding (default: `rfc4648`).
+	 * @param 'rfc4648'|'crockford'|'sid5'|null $type Alphabet type used during encoding (default: `rfc4648`).
 	 *
 	 * @return string Return raw binary output.
 	 * @throws InvalidArgumentException If type is unknown.
@@ -664,7 +667,7 @@ final class Encoder
     /**
 	 * Resolve Base32 alphabet by type.
 	 *
-	 * @param string|null $type Alphabet selector.
+	 * @param 'rfc4648'|'crockford'|'sid5'|null $type Alphabet selector.
 	 *
 	 * @return string Alphabet string used for encoding/decoding.
 	 *

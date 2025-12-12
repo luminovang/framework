@@ -16,6 +16,9 @@ use Luminova\Exceptions\RuntimeException;
 use Luminova\Storage\Stream as FileStream;
 use Luminova\Exceptions\InvalidArgumentException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/http-request-handling/response-message-stream
+ */
 class Stream extends FileStream implements StreamInterface
 {
     /** 

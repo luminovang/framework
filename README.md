@@ -72,7 +72,7 @@ Luminova is minimal where it should be and powerful where it matters:
 
 ## Documentation & Resources
 
-* [Official Docs](https://luminova.ng/docs)
+* [Official Docs](https://luminova.ng/docs/0.0.0)
 * [GitHub Documentation Repo](https://github.com/luminovang/documentation/)
 * [Luminova Starter Scaffolding](https://github.com/luminovang/luminova)
 

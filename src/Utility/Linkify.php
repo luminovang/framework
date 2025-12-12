@@ -49,6 +49,8 @@ use Luminova\Utility\Text;
  *     maps?: Option
  * }
  * @phpstan-type Options = Option|AllOptions
+ *
+ * @see https://luminova.ng/docs/0.0.0/utilities/text-linkifier
  */
 final class Linkify
 {

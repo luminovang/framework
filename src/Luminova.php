@@ -34,6 +34,9 @@ use Luminova\Exceptions\{
     InvalidArgumentException
 };
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/foundation-classes/luminova-utility-class
+ */
 final class Luminova 
 {
     /**

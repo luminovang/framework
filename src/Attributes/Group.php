@@ -28,8 +28,8 @@ final class Group
      * 
      * @throws RouterException If an invalid command group name is provided.
      * @since 3.5.6
-     * @see https://luminova.ng/docs/0.0.0/routing/dynamic-uri-pattern
-     * @see https://luminova.ng/docs/0.0.0/attributes/cli-group
+     * @link https://luminova.ng/docs/0.0.0/routing/dynamic-uri-segment-routing
+     * @link https://luminova.ng/docs/0.0.0/attributes/cli-class-scope-group-attr
      *
      * @example Usage:
      * Command: (`php index.php foo <arguments> <options>`)

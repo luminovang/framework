@@ -22,7 +22,7 @@ use Luminova\Exceptions\InvalidArgumentException;
 /**
  * Password Documentation.
  * 
- * @link https://luminova.ng/docs/0.0.0/security/password
+ * @link https://luminova.ng/docs/0.0.0/security-validations/password-security
  */
 final class Password 
 {

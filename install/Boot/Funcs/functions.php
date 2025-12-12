@@ -8,7 +8,7 @@ declare(strict_types=1);
  * @copyright (c) Nanoblock Technology Ltd
  * @license See LICENSE file
  * @link https://luminova.ng
- * @see https://luminova.ng/docs/0.0.0/global/functions
+ * @link https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions
  */
 namespace Luminova\Funcs;
 
@@ -100,6 +100,8 @@ use Luminova\Exceptions\{
  * > - Input separators (`\` and `/`) are automatically normalized.
  * > - The function does not validate whether the path exists.
  * > - Use `$normalize = true` only for direct filesystem access.
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-root
  */
 function root(
     ?string $path = null, 
@@ -158,7 +160,7 @@ function root(
  * $kernel = kernel();
  * ```
  *
- * @link https://luminova.ng/docs/0.0.0/foundation/kernel
+ * @link https://luminova.ng/docs/0.0.0/foundation-classes/abstract-service-kernel
  * @see AbstractApplication::make()
  */
 function kernel(
@@ -197,7 +199,7 @@ function kernel(
  *
  * @return AbstractApplication|\App\Application Returns a shared or newly created application instance.
  *
- * @see https://luminova.ng/docs/0.0.0/foundation/application
+ * @link https://luminova.ng/docs/0.0.0/foundation-classes/abstract-core-application-class
  *
  * @example - Create a new application instance:
  * ```php
@@ -230,7 +232,7 @@ function app(bool $shared = true, ?AbstractApplication $new = null): AbstractApp
  * @param bool $shared Whether to return a shared instance (default: true).
  * 
  * @return Request<RequestInterface,LazyObjectInterface> Returns instance of HTTP request class.
- * @see https://luminova.ng/docs/0.0.0/http/request
+ * @link https://luminova.ng/docs/0.0.0/http-request-handling/request-object
  */
 function request(bool $shared = true): RequestInterface 
 {
@@ -248,7 +250,7 @@ function request(bool $shared = true): RequestInterface
  * @param bool $shared Whether to return a shared instance (default: true).
  *
  * @return Response<ContentResponseInterface> Return instance of view response object.
- * @see https://luminova.ng/docs/0.0.0/templates/response
+ * @link https://luminova.ng/docs/0.0.0/templates/template-response-handling
  *
  * @example Send a JSON response:
  * ```php
@@ -353,6 +355,8 @@ function upload_progress(?string $identifier = null): array
  * return view('index')
  *     ->contents(['name' => 'Peter'], 200);
  * ```
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-view
  */
 function view(string $template, string $type = View::HTML): View
 {
@@ -388,6 +392,8 @@ function view(string $template, string $type = View::HTML): View
  * href('about');                 // "/about"
  * href('admin/dashboard', true); // "https://example.com/admin/dashboard"
  * ```
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-href
  */
 function href(?string $uri = null, bool $absolute = false, ?int $depth = null): string
 {
@@ -424,6 +430,8 @@ function href(?string $uri = null, bool $absolute = false, ?int $depth = null): 
  * asset('css');             // "/assets/css/"
  * asset('js/app.js', true); // "https://example.com/assets/js/app.js"
  * ```
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-asset
  */
 function asset(?string $filename = null, bool $absolute = false, ?int $depth = null): string
 {
@@ -651,6 +659,8 @@ function ask(
  * $future = async(fn() => doWork(), detach: true);
  * $result = await($future);
  * ```
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-async
  */
 function async(callable $task, bool $detach = false): Awaitable
 {
@@ -669,6 +679,8 @@ function async(callable $task, bool $detach = false): Awaitable
  *
  * @return int|null Return the worker process ID (PID), or `null` if the task could
  *                  not be started.
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-background
  */
 function background(callable $task, array $arguments = []): ?int
 {
@@ -711,6 +723,8 @@ function background(callable $task, array $arguments = []): ?int
  * $result = await($future);
  * echo $result;
  * ```
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-await
  */
 function await(Awaitable $task, int $timeout = 0, float $delay = 0.1): mixed
 {
@@ -743,9 +757,9 @@ function await(Awaitable $task, int $timeout = 0, float $delay = 0.1): mixed
  * @return LoggerInterface|\Luminova\Logger\NovaLogger|null Return the active logger instance, 
  *      if no message provided, otherwise log message and return null.
  *
- * @link https://luminova.ng/docs/0.0.0/logging/logger
- * @link https://luminova.ng/docs/0.0.0/logging/nova-logger
- * @link https://luminova.ng/docs/0.0.0/logging/levels
+ * @link https://luminova.ng/docs/0.0.0/error-logging/logger-utilit
+ * @link https://luminova.ng/docs/0.0.0/error-logging/nova-logger
+ * @link https://luminova.ng/docs/0.0.0/error-logging/log-levels
  */
 function logger(
     string|int|null $destination = null, 
@@ -783,6 +797,8 @@ function logger(
  * > This function is for application-level locale management.
  * 
  * @see \Luminova\Runtime::setLocale() For convenient `setlocale` wrapper.
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-locale
  */
 function locale(?string $locale = null, bool $persist = false): string|bool 
 {
@@ -813,6 +829,8 @@ function locale(?string $locale = null, bool $persist = false): string|bool
  * @param bool $ignoreUserAbort Whether to ignore client disconnects (non-CLI only).
  *
  * @return bool Returns true if a response flush attempt was made.
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-finish-response
  */
 function finish_response(bool $closeSession = true, bool $ignoreUserAbort = true): bool
 {
@@ -856,7 +874,7 @@ function finish_response(bool $closeSession = true, bool $ignoreUserAbort = true
  * @return mixed Returns the function result.
  * @throws RuntimeException If the function is disabled or does not exist.
  *
- * @see https://luminova.ng/docs/0.0.0/foundation/functions
+ * @link https://luminova.ng/docs/0.0.0/foundation-classes/functions
  */
 function func(string $function, mixed ...$arguments): mixed
 {
@@ -934,6 +952,8 @@ function func(string $function, mixed ...$arguments): mixed
  *          echo $e->getMessage()
  *      });
  * ```
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-import
  */
 function import(
     string $path,
@@ -1074,7 +1094,7 @@ function display_path(string $path): string
  * - `oid`  - Object identifiers
  * - `x500` - X.500 distinguished names
  *
- * @param int $version The version of the UUID to generate (default: 4).
+ * @param 1|3|4|5|7 $version The version of the UUID to generate (default: 4).
  * @param string|null $namespace The namespace versions (`v3` and `v5`) (e.g, `dns`, `url`,  `xyz...`).
  * @param string|null $name The name for versions (`v3` and `v5`).
  * @param int|null $time Optional timestamp: 
@@ -1088,7 +1108,7 @@ function display_path(string $path): string
  * - namespace is invalid,
  * - or timestamp is invalid for v1/v7.
  * 
- * @link https://luminova.ng/docs/0.0.0/utility/helpers
+ * @link https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-uuid
  * @see Uuid::generate()
  * @see Uuid::isValid()
  * @see ulid()
@@ -1123,7 +1143,7 @@ function uuid(
  *
  * @return string Return 26-character ULID string using Crockford Base32.
  * 
- * @link https://luminova.ng/docs/0.0.0/utility/helpers
+ * @link https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-ulid
  * @see Ulid::generate()
  * @see uuid()
  */
@@ -1157,7 +1177,7 @@ function ulid(): string
  * @throws InvalidArgumentException If the encoding is empty, invalid, or unsupported.
  * @throws \Luminova\Exceptions\BadMethodCallException If an unsupported escape context is specified.
  *
- * @link https://luminova.ng/docs/0.0.0/functions/escaper
+ * @link https://luminova.ng/docs/0.0.0/security-validations/input-escaping
  *
  * @example Escape a string:
  * ```php
@@ -1232,7 +1252,7 @@ function escape(array|string $input, string $context = 'html', string $encoding 
  * @throws InvalidArgumentException If input contains disallowed characters and `$replacement` is set to `null`.
  * 
  * @see strict()
- * @link https://luminova.ng/docs/0.0.0/foundation/functions
+ * @link https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions
  * 
  * > **Note:** 
  * > For 'default', HTML tags (including content) are fully removed.
@@ -1263,7 +1283,7 @@ function sanitize(
  * > any implicit replacements. This is ideal for sensitive fields like email, usernames, passwords, or UUIDs.
  * 
  * @see sanitize()
- * @link https://luminova.ng/docs/0.0.0/foundation/functions
+ * @link https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions
  */
 function strict(string $input, string $type = Formatter::SANITIZE_DEFAULT): string 
 {
@@ -1296,7 +1316,7 @@ function strict(string $input, string $type = Formatter::SANITIZE_DEFAULT): stri
  * @return array<string,mixed>|object{string,mixed}|UserAgent|false Return parsed browser information, 
  *         `UserAgent` instance, or `false` if detection fails.
  * 
- * @link https://luminova.ng/docs/0.0.0/http/user-agent
+ * @link https://luminova.ng/docs/0.0.0/http-request-handling/user-agent-detection
  */
 function browser(?string $userAgent = null, string $return = 'object', bool $shared = true): mixed
 {
@@ -1436,7 +1456,7 @@ function is_blob(mixed $value): bool
  * 
  * @return bool Return true if ip address is a Tor exit node, otherwise false.
  * @throws FileException Throws if error occurs or unable to read or write to directory.
- * @link https://luminova.ng/docs/0.0.0/functions/ip
+ * @link https://luminova.ng/docs/0.0.0/http-request-handling/client-ip-address
  */
 function is_tor(?string $ip = null, int $expiration = 2592000): bool
 {
@@ -1449,7 +1469,7 @@ function is_tor(?string $ip = null, int $expiration = 2592000): bool
  * @return string The client's IP address.
  *
  * @see ip_info()
- * @link https://luminova.ng/docs/0.0.0/functions/ip
+ * @link https://luminova.ng/docs/0.0.0/http-request-handling/client-ip-address
  */
 function ip_address(): string
 {
@@ -1482,7 +1502,7 @@ function ip_address(): string
  * @see IP::clearInfoCache() To delete cached IP details.
  * @see \App\Config\IPConfig For API configuration.
  * 
- * @link https://luminova.ng/docs/0.0.0/functions/ip
+ * @link https://luminova.ng/docs/0.0.0/http-request-handling/client-ip-address
  * 
  * > IP details are stored in `/writeable/caches/ip/` as `ip_info_{client-ip}.json`
  */
@@ -1503,6 +1523,8 @@ function ip_info(
  *
  * @return string|null Return PHP executable path or null.
  * @see \Luminova\Command\Terminal::whichPhp()
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-which-php
  */
 function which_php(?string $version = null): ?string
 {
@@ -1530,7 +1552,7 @@ function which_php(?string $version = null): ?string
  * @return string Return translated message.
  * @throws \Luminova\Exceptions\NotFoundException if translation is not found and no default provided.
  * 
- * @link https://luminova.ng/docs/0.0.0/languages/translate
+ * @link https://luminova.ng/docs/0.0.0/localizations/application-text-translation
  * 
  * @example - Using index:
  * 
@@ -1619,6 +1641,8 @@ function system_path(string $name): string
  * @return bool Return true if the directory exists or was created successfully.
  * @throws RuntimeException If the parent path is not readable.
  * @throws FileException If the directory cannot be created.
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-make-dir
  */
 function make_dir(string $path, ?int $permissions = null, bool $recursive = true): bool 
 {
@@ -1649,6 +1673,8 @@ function make_dir(string $path, ?int $permissions = null, bool $recursive = true
  * @throws InvalidArgumentException If the data or chunk size is invalid.
  * @throws FileException If the target directory, temporary file, lock, write, rename, 
  *                      or permission operation fails.
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-atomic-write
  */
 function atomic_write(
     string $filename,
@@ -1683,6 +1709,8 @@ function atomic_write(
  * @return string|null The created temporary directory path, or `null` on failure.
  *
  * @see get_temp_file()
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-temp-dir
  */
 function temp_dir(?string $prefix = null, bool $localOnly = false): ?string
 {
@@ -1705,6 +1733,8 @@ function temp_dir(?string $prefix = null, bool $localOnly = false): ?string
  *                     temporary directory or file cannot be created.
  * 
  * @see temp_dir()
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-get-temp-file
  */
 function get_temp_file(
     ?string $filename = null,
@@ -1794,6 +1824,8 @@ function class_loaded(string $class): bool
  * @return string Return the detected mime type (e.g. "image/jpeg"), or false if detection fails.
  * @throws RuntimeException If database file is not readable or if there is an error reading the file.
  * @throws InvalidArgumentException If the extension or mime type is invalid.
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-get-mime
  */
 function get_mime(
     string $input, 
@@ -1973,7 +2005,7 @@ function config(string $class, bool $shared = true, ?string $abstract = null): ?
  * @return \Luminova\Sessions\Session|mixed The session value when `$key` is provided, otherwise the
  *               session instance.
  *
- * @link https://luminova.ng/docs/0.0.0/sessions/session
+ * @link https://luminova.ng/docs/0.0.0/sessions/session-handling
  */
 function session(
     ?string $key = null, 
@@ -1996,7 +2028,7 @@ function session(
  * @param bool $shared Use shared instance (default: false).
  * 
  * @return Cookie<\Luminova\Interface\CookieInterface,LazyObjectInterface> Return cookie instance.
- * @link https://luminova.ng/docs/0.0.0/cookies/cookie
+ * @link https://luminova.ng/docs/0.0.0/cookies/cookie-handling
  */
 function cookie(
     string $name, 
@@ -2180,6 +2212,8 @@ function import_lib(string $library, bool $throw = false): bool
  * 
  * @see \App\Kernel::getCacheProvider()  For more details on cache provider initialization.
  * @see Luminova\Foundation\Core\AbstractKernel For more details on kernel service retrieval.
+ *
+ * @see https://luminova.ng/docs/0.0.0/global-helpers/namespaced-helper-functions#lmv-docs-cache
  */
 function cache(
     string $driver = 'filecache', 
@@ -2260,7 +2294,7 @@ function class_exists_cached(string $class, bool $autoload = true): bool
  * @return InputValidationInterface Return instance of input validation object.
  * 
  * @see Luminova\Interface\Rule
- * @link https://luminova.ng/docs/0.0.0/security/validation
+ * @link https://luminova.ng/docs/0.0.0/security-validations/input-validation
  * 
  * @example - Validation example:
  * ```php

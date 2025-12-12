@@ -64,7 +64,7 @@ interface RequestInterface extends \Psr\Http\Message\RequestInterface
      *
      * @return RequestInterface Returns a shared request instance.
      *
-     * @link https://luminova.ng/docs/0.0.0/http/request
+     * @link https://luminova.ng/docs/0.0.0/http-request-handling/request-object
      *
      * > Uploaded files are normalized to PSR-7 `UploadedFileInterface` instances.
      */
@@ -86,7 +86,7 @@ interface RequestInterface extends \Psr\Http\Message\RequestInterface
      *
      * @return RequestInterface Returns a new or shared request instance.
      *
-     * @link https://luminova.ng/docs/0.0.0/http/request
+     * @link https://luminova.ng/docs/0.0.0/http-request-handling/request-object
      */
     public static function capture(bool $shared = true): self;
 
@@ -278,8 +278,8 @@ interface RequestInterface extends \Psr\Http\Message\RequestInterface
      *         An uploaded file, a generator yielding uploaded files, or null if
      *         the input field was not found.
      *
-     * @link https://luminova.ng/docs/0.0.0/http/file-object
-     * @see https://luminova.ng/docs/0.0.0/http/file-uploader
+     * @link https://luminova.ng/docs/0.0.0/http-request-handling/uploaded-file-object
+     * @link https://luminova.ng/docs/0.0.0/http-request-handling/file-uploader
      */
     public function getFile(
         string $name,
@@ -293,7 +293,7 @@ interface RequestInterface extends \Psr\Http\Message\RequestInterface
      *
      * @return array<int,UploadedFileInterface> The uploaded file information.
      *
-     * @see https://luminova.ng/docs/0.0.0/http/file-uploader
+     * @link https://luminova.ng/docs/0.0.0/http-request-handling/file-uploader
      */
     public function getFiles(): array;
 
@@ -305,7 +305,7 @@ interface RequestInterface extends \Psr\Http\Message\RequestInterface
      * @return CookieJarInterface The request cookie jar.
      *
      * @see self::setCookie()
-     * @link https://luminova.ng/docs/0.0.0/cookies/cookie-file-jar
+     * @link https://luminova.ng/docs/0.0.0/cookies/cookie-filejar-handling
      */
     public function getCookie(): CookieJarInterface;
 
@@ -317,7 +317,7 @@ interface RequestInterface extends \Psr\Http\Message\RequestInterface
      * @return self The request object.
      *
      * @see self::getCookie()
-     * @link https://luminova.ng/docs/0.0.0/cookies/cookie-file-jar
+     * @link https://luminova.ng/docs/0.0.0/cookies/cookie-filejar-handling
      */
     public function setCookie(string $name): self;
 
@@ -587,7 +587,7 @@ interface RequestInterface extends \Psr\Http\Message\RequestInterface
      * The User Agent string is driven from request header (`HTTP_USER_AGENT`).
      * 
      * @return UserAgent Return instance user-agent class containing browser information.
-     * @link https://luminova.ng/docs/0.0.0/http/user-agent
+     * @link https://luminova.ng/docs/0.0.0/http-request-handling/user-agent-detection
      */
     public function getUserAgent(): UserAgent;
 
@@ -799,7 +799,7 @@ interface RequestInterface extends \Psr\Http\Message\RequestInterface
      * - origin: Validates an origin.
      * - proxy: Validates a proxy IP address or subnet.
      *
-     * @see https://luminova.ng/docs/0.0.0/functions/ip
+     * @link https://luminova.ng/docs/0.0.0/http-request-handling/client-ip-address
      */
     public static function isTrusted(string $input, string $context = 'hostname'): bool;
 

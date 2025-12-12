@@ -19,7 +19,7 @@ use Luminova\Exceptions\{AIAgentException, RuntimeException};
 /**
  * Anthropic AI agent for the Luminova AI manager.
  *
- * @link https://luminova.ng/docs/0.0.80/ai-agent/anthropic
+ * @link https://luminova.ng/docs/0.0.0/ai-agents/anthropic-agent
  */
 class Anthropic extends AbstractAiAgent
 {

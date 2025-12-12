@@ -26,6 +26,9 @@ use function Luminova\Funcs\http_status_header;
 use Luminova\Exceptions\Http\ResponseException;
 use Luminova\Interface\ContentResponseInterface;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/templates/template-response-handling
+ */
 final class Response implements ContentResponseInterface
 {
     /**

@@ -25,6 +25,8 @@ use Luminova\Exceptions\{LuminovaException, LogicException, RuntimeException};
 /**
  * @template T of object
  * @mixin LazyDynamicTrait
+ *
+ * @see https://luminova.ng/docs/0.0.0/components/lazy-object
  */
 class LazyObject implements LazyObjectInterface, Stringable, JsonSerializable
 {
@@ -110,6 +112,8 @@ class LazyObject implements LazyObjectInterface, Stringable, JsonSerializable
      * $person = LazyObject::newObject(Person::class, fn(): array => [33]);
      * echo $person->getName();
      * ```
+     *
+     * @see https://luminova.ng/docs/0.0.0/components/lazy-object#lmv-docs-newobject
      */
     public static function newObject(Closure|string $initializer, ?callable $arguments = null): object
     {

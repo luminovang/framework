@@ -33,6 +33,8 @@ use Luminova\Exceptions\RuntimeException;
  * IP::toAddress('000000000000...'); // "0000:0000:0000:0000:0000:ffff:7f00:0001"
  * IP::expand('::1');    // "0000:0000:0000:0000:0000:0000:0000:0001"
  * ```
+ *
+ * @see https://luminova.ng/docs/0.0.0/http-request-handling/client-ip-address
  */
 final class IP
 {

@@ -18,6 +18,9 @@ use \Psr\Log\AbstractLogger;
 use Luminova\Exceptions\InvalidArgumentException;
 use Luminova\Interface\{RequestInterface, LazyObjectInterface};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/abstract-classes/base-configs
+ */
 abstract class AbstractConfig implements LazyObjectInterface, JsonSerializable
 {
     /**

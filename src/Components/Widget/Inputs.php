@@ -29,6 +29,8 @@ use Luminova\Components\Widget\Document;
  * @method static string hidden(string $name = '', bool $closeElement = false, string $value = '', array $attr = []) Generate a hidden input field
  * @method static string tel(string $name = '', bool $closeElement = false, string $value = '', array $attr = []) Generate a telephone number input field
  * @method static string password(string $name = '', bool $closeElement = false, string $value = '', array $attr = []) Generate a password input field
+ *
+ * @see https://luminova.ng/docs/0.0.0/html-documents/form-builder
  */
 class Inputs extends Document
 {

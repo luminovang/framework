@@ -31,6 +31,8 @@ use function Luminova\Funcs\escape;
  * @method static string span(string $content = '', bool $closeElement = true, array $attributes = [])
  * @method static string br(string $content = null, bool $closeElement = false, array $attributes = [])
  * @method static string h{1-6}(string $content = '', bool $closeElement = true, array $attributes = [])
+ *
+ * @see https://luminova.ng/docs/0.0.0/html-documents/xhtml-builder
  */
 class Xhtml extends Document
 {

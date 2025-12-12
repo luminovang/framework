@@ -13,6 +13,9 @@ namespace Luminova\Notifications\Models;
 
 use Luminova\Exceptions\InvalidArgumentException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/notifications/message
+ */
 final class Message
 {
     /**

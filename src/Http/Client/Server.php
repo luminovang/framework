@@ -345,7 +345,7 @@ class Server
     /**
      * Extracts the address and port from the DNS connection string.
      * 
-     * @return array Return an associative array containing 'address' and 'port'.
+     * @return array{address: string, port: int} Return an associative array containing 'address' and 'port'.
      */
     public function getAddress(): array
     {

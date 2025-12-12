@@ -45,6 +45,8 @@ use Luminova\Exceptions\RuntimeException;
  *         Build and return a PSR-7 compatible response without sending output.
  *
  * @see self::__callStatic() Handles static proxy dispatch.
+ *
+ * @see https://luminova.ng/docs/0.0.0/http-request-handling/file-downloader
  */
 class Downloader
 {

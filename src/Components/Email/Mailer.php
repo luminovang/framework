@@ -29,6 +29,8 @@ use Luminova\Interface\{LazyObjectInterface, MailerInterface};
  * @method static $this clearBcc() Clear all BCC recipients and return the instance.
  * @method static $this clearAttachments() Remove all attachments and return the instance.
  * @method static $this clearHeaders() Remove all custom headers and return the instance.
+ *
+ * @see https://luminova.ng/docs/0.0.0/mailer/email
  */
 final class Mailer implements LazyObjectInterface
 {
@@ -625,6 +627,8 @@ final class Mailer implements LazyObjectInterface
      * 
      * @return bool Return true if the email was sent successfully, false otherwise.
      * @throws MailerException Throws if error occurred while sending email.
+     *
+     * @see https://luminova.ng/docs/0.0.0/mailer/email#lmv-docs-send
      */
     public function send(AbstractEmailTemplate|string|null $message = null): bool
     {

@@ -25,7 +25,7 @@ use function Luminova\Funcs\make_dir;
  * Implements: chat and generation, embeddings, images, TTS, audio transcription, fine-tuning, and
  * file management.
  *
- * @link https://luminova.ng/docs/0.0.80/ai-agent/openai
+ * @link https://luminova.ng/docs/0.0.0/ai-agents/openai-agent
  */
 class OpenAI extends AbstractAiAgent
 {

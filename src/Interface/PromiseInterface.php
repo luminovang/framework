@@ -17,7 +17,7 @@ use Luminova\Exceptions\RuntimeException;
 /**
  * Interface representing a promise that resolves or rejects asynchronously
  *
- * @see https://luminova.ng/docs/0.0.0/utilities/promise-object - for more details on promises.
+ * @link https://luminova.ng/docs/0.0.0/promise-object-resolvers/resolving-promise
  */
 interface PromiseInterface
 {

@@ -31,6 +31,9 @@ use \Kreait\Firebase\Messaging\{
     MulticastSendReport
 };
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/notifications/firebase
+ */
 class Notification implements LazyObjectInterface
 {
     /**

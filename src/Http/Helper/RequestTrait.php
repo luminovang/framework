@@ -1043,7 +1043,17 @@ trait RequestTrait
      *
      * @param UriInterface|string $uri
      * 
-     * @return array Return URL parts.
+     * @return array{
+     *     scheme?: string|null,
+     *     host?: string|null,
+     *     port?: int|null,
+     *     user?: string|null,
+     *     pass?: string|null,
+     *     path?: string,
+     *     query?: string|null,
+     *     fragment?: string,
+     *     authority?: string
+     * } Return URL parts.
      * @throws InvalidArgumentException If failed to parse URI.
      */
     private function normalizeUriParts(UriInterface|string $uri): array
@@ -1237,7 +1247,7 @@ trait RequestTrait
      * Extracts the base field name and key from a given field string.
      *
      * @param string $field The field name, which may include array-style brackets (e.g., "foo[bar]").
-     * @return array Return an associative array with:
+     * @return array{field: string, key: string|null} Return an associative array with:
      *               - 'field' => The base field name.
      *               - 'key'   => The key inside brackets, or null if absent.
      */

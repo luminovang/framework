@@ -17,6 +17,8 @@ use Luminova\Exceptions\InvalidArgumentException;
  * Class Math
  *
  * Provides a set of static utility methods for common mathematical operations.
+ *
+ * @see https://luminova.ng/docs/0.0.0/utilities/math-operations
  */
 final class Math
 {

@@ -49,7 +49,7 @@ class SessionDatabaseHandler extends AbstractSessionHandler
      * @param array<string,mixed> $options Configuration options for session handling.
      * 
      * @throws RuntimeException if an error occurred.
-     * @see https://luminova.ng/docs/0.0.0/sessions/database-handler
+     * @link https://luminova.ng/docs/0.0.0/sessions/database-session-handler
      */
     public function __construct(private string $table, array $options = []) 
     {

@@ -16,6 +16,9 @@ use function Luminova\Funcs\make_dir;
 use Luminova\Base\AbstractStreamWrapper;
 use Luminova\Exceptions\{ErrorCode, RuntimeException};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/storages-files-directories/file-stream-wrapper
+ */
 class StreamWrapper extends AbstractStreamWrapper
 {
     /**

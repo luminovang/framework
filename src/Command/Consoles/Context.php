@@ -235,9 +235,10 @@ class Context extends AbstractConsole
                                 $httpContents .= "Router::{$method}'{$pattern}', '{$line['callback']}');\n";
                             }
                         }elseif($ctx === 'api' || $ctx === $apiPrefix){
-                            $pattern = $hasGroup 
-                                ? substr($line['pattern'], strlen("/{$apiPrefix}/{$group}")) 
-                                : ltrim($line['pattern'], "{$apiPrefix}/");
+                            $pattern = substr(
+                                $line['pattern'],
+                                strlen($hasGroup ? "/{$apiPrefix}/{$group}" : "/{$apiPrefix}")
+                            );
                             $pattern = '/' . trim($pattern, '/');
                             $apiContents .= ($hasGroup ? '   ' : '');
 
@@ -275,19 +276,29 @@ class Context extends AbstractConsole
 
                 $webContext = ($module === 'Controllers') ? 'web.php' : $module . '.php';
                 $apiContext = ($module === 'Controllers') ? 'api.php' : $module . '.php';
-                $webPrefix = ($module === 'Controllers') ? 'Prefix::WEB' : "'{$module}'";
-                $apiPrefix = ($module === 'Controllers') ? 'Prefix::API' : "'{$module}'";
+                $webContextName = ($module === 'Controllers') 
+                    ? '\\Luminova\\Routing\\Prefix::WEB' 
+                    : var_export($module, true);
+                $apiContextName = ($module === 'Controllers') 
+                    ? '\\Luminova\\Routing\\Prefix::API' 
+                    : var_export($module, true);
 
                 if ($httpContents !== '' && Filesystem::write($path . $webContext, $head . $httpContents)) {
-                    $newPrefix .= "    Prefix::with($webPrefix, [AppError::class, 'onTrigger']),\n";
+                    $newPrefix .= "    \\Luminova\\Routing\\Prefix::with($webContextName, [\\App\\Errors\\Controllers\\AppError::class, 'onTrigger']),\n";
                 }
 
-                if ($apiContents !== '' && Filesystem::write($path . $apiContext, $head . $apiContents)) {
-                    $newPrefix .= "    Prefix::with($apiPrefix, [AppError::class, 'onTrigger']),\n";
+                if (
+                    $apiContents !== '' 
+                    && Filesystem::write($path . $apiContext, $head . $apiContents)
+                ) {
+                    $newPrefix .= "    \\Luminova\\Routing\\Prefix::with($apiContextName, [\\App\\Errors\\Controllers\\AppError::class, 'onTrigger']),\n";
                 }
 
-                if ($cliContents !== '' && Filesystem::write($path . 'cli.php', $head . $cliHeader . $cliContents)) {
-                    $newPrefix .= "    Prefix::with(Prefix::CLI),\n";
+                if (
+                    $cliContents !== '' 
+                    && Filesystem::write($path . 'cli.php', $head . $cliHeader . $cliContents)
+                ) {
+                    $newPrefix .= "    \\Luminova\\Routing\\Prefix::with(\\Luminova\\Routing\\Prefix::CLI),\n";
                 }
             }
         }
@@ -296,7 +307,7 @@ class Context extends AbstractConsole
             $index = Luminova::root('/public/', 'index.php');
             $indexContent = Filesystem::contents($index);
             $search = "Boot::http()->router->context(";
-            $startPos = strpos($indexContent, $search);
+            $startPos = strrpos($indexContent, $search);
 
             if ($startPos !== false) {
                 $startPos += strlen($search);
@@ -308,7 +319,7 @@ class Context extends AbstractConsole
                     $afterContext = substr($indexContent, $endPos);
 
                     // Construct the new content
-                    $newPrefixContent = rtrim("\n$newPrefix", ",\n") . "\n";
+                    $newPrefixContent = "[\n{$newPrefix}]";
                     $newIndexContent = $beforeContext . $newPrefixContent . $afterContext;
                     
                     if(Filesystem::write($index, $newIndexContent)){

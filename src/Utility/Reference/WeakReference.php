@@ -11,6 +11,9 @@ declare(strict_types=1);
  */
 namespace Luminova\Utility\Reference;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/weak-reference
+ */
 final class WeakReference
 {
     /**

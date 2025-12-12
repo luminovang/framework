@@ -25,7 +25,7 @@ use Luminova\Foundation\Core\AbstractApplication;
  * 
  * @template T of AbstractConsole
  * 
- * @see https://luminova.ng/docs/0.0.0/controllers/cli-novakit-controller
+ * @link https://luminova.ng/docs/0.0.0/abstract-controller-classes/base-novakit-cli-console-controllers
  */
 abstract class AbstractConsole
 {

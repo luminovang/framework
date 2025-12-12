@@ -16,6 +16,9 @@ use \Throwable;
 use Luminova\Exceptions\RuntimeException;
 use Luminova\Exceptions\InvalidArgumentException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/mime-detection
+ */
 final class Mime
 {
     /**

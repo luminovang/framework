@@ -13,6 +13,9 @@ namespace Luminova\Utility;
 
 use Luminova\Exceptions\InvalidArgumentException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/utilities/uuid-generator
+ */
 final Class Uuid
 {
 	/**
@@ -71,7 +74,7 @@ final Class Uuid
 	 *
 	 * If not provided, the current system time is used.
 	 *
-	 * @param int $version UUID version (`1`, `3`, `4`, `5`, or `7`).
+	 * @param 1|3|4|5|7 $version UUID version (`1`, `3`, `4`, `5`, or `7`).
 	 * @param string|null $namespace Namespace UUID or alias (required for `v3` and `v5`).
 	 * @param string|null $name Name used for namespace-based UUIDs (`v3`, `v5`).
 	 * @param int|null $time Optional timestamp:

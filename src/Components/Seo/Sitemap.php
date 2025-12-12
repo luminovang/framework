@@ -29,6 +29,9 @@ use Luminova\Command\Utils\{Text, Color};
 use Luminova\Exceptions\RuntimeException;
 use function Luminova\Funcs\view;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/url-audits-seo-tools/sitemap-generator
+ */
 final class Sitemap
 {
     /**

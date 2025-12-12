@@ -23,6 +23,9 @@ use Luminova\Interface\EncryptionInterface;
 use Luminova\Exceptions\EncryptionException;
 use Luminova\Security\Encryption\Driver\{Openssl, Sodium};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/encryptions/crypter
+ */
 final class Crypter
 {
     /**

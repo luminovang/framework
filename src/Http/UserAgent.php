@@ -38,6 +38,8 @@ use Luminova\Interface\{ArrayableInterface, LazyObjectInterface};
  * @method bool isAndroid()              Test if user-agent matches android.
  * @method bool isWindows()              Test if user-agent matches windows.
  * @method bool isIos()                  Test if user-agent matches IOS.
+ *
+ * @see https://luminova.ng/docs/0.0.0/http-request-handling/user-agent-detection
  */
 class UserAgent implements LazyObjectInterface, Stringable, ArrayableInterface
 {
@@ -396,7 +398,24 @@ class UserAgent implements LazyObjectInterface, Stringable, ArrayableInterface
     /**
      * Convert parsed user agent details into an array.
      *
-     * @return array<string, mixed> Associative array of user agent details.
+     * @return array{
+     *     userAgent: string,
+     *     browser: string,
+     *     version: string,
+     *     os: string,
+     *     osVersion: string,
+     *     platform: string,
+     *     platformModel: string,
+     *     engine: string,
+     *     engineVersion: string,
+     *     attributes: array<string>,
+     *     languages: array<string>,
+     *     isChromium: bool,
+     *     isBrowser: bool,
+     *     isRobot: bool,
+     *     isMobile: bool,
+     *     isReferral: bool
+     * } Associative array of user agent details.
      */
     public function __toArray(): array
     {

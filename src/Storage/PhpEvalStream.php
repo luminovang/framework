@@ -14,6 +14,9 @@ namespace Luminova\Storage;
 use Luminova\Base\AbstractStreamWrapper;
 use Luminova\Exceptions\RuntimeException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/storages-files-directories/code-evaluation-stream-wrapper
+ */
 final class PhpEvalStream extends AbstractStreamWrapper
 {
     /**
@@ -54,6 +57,8 @@ final class PhpEvalStream extends AbstractStreamWrapper
      */
     public static function eval(string $code, ?string $protocol = null): mixed
     {
+        $protocol ??= self::PROTOCOL;
+
         if (!self::register($protocol)) {
             throw new RuntimeException(
                 'Failed to register PHP evaluation stream.'
@@ -80,13 +85,12 @@ final class PhpEvalStream extends AbstractStreamWrapper
         ?string &$openedPath = null
     ): bool 
     {
-        $protocol = self::protocol();
+        [$protocol, $encoded] = array_pad(explode('://', $path, 2), 2, null);
 
-        if($protocol === false){
+        if ($encoded === null || !self::isTracked($protocol)) {
             return false;
         }
 
-        $encoded = substr($path, strlen($protocol . '://'));
         $encoded = strtr($encoded, '-_', '+/');
         $encoded .= str_repeat('=', (4 - strlen($encoded) % 4) % 4);
 

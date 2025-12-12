@@ -36,6 +36,8 @@ use Luminova\Exceptions\{
  * - Sending requests with custom payloads and headers
  * - HMAC signature generation for verification
  * - Listening for incoming requests and validating signatures
+ *
+ * @see https://luminova.ng/docs/0.0.0/http-request-handling/webhook-handling
  */
 class Webhook implements LazyObjectInterface
 {

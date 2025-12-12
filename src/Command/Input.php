@@ -22,6 +22,8 @@ namespace Luminova\Command;
  *      options: array<string, mixed>,
  *      params: array<int, string>
  * }
+ *
+ * @see https://luminova.ng/docs/0.0.0/cli-tools/commands-inputs
  */
 final class Input 
 {
@@ -81,7 +83,18 @@ final class Input
     /**
      * Replace the command input with new one.
      *
-     * @param array<string,mixed>|CommandOptions $command The parsed executed command.
+     * @param array{
+     *     group?: string,
+     *     name?: string,
+     *     command?: string|array<int, string>,
+     *     input?: string|null,
+     *     classMethod?: string,
+     *     arguments?: list<string>,
+     *     options?: array<array-key, mixed>,
+     *     argv?: array<int, string>,
+     *     params?: array<int, mixed>,
+     *     ...<array-key, mixed>
+     * }|CommandOptions $command The parsed executed command.
      * 
      * @return self Returns instance of command input.
      */
@@ -554,7 +567,18 @@ final class Input
     /**
      * Returns the entire command associative that was executed.
      * 
-     * @return array Return an associative array of the entire command information
+     * @return array{
+     *     group?: string,
+     *     name?: string,
+     *     command?: string|array<int, string>,
+     *     input?: string|null,
+     *     classMethod?: string,
+     *     arguments?: list<string>,
+     *     options?: array<array-key, mixed>,
+     *     argv?: array<int, string>,
+     *     params?: array<int, mixed>,
+     *     ...<array-key, mixed>
+     * } Return an associative array of the entire command information
      */
     public function getArray(): array
     {

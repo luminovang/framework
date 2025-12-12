@@ -59,8 +59,8 @@ final class Error
      * @param string|array{0:class-string,1:string} $onError A callable error handler, provided as a string or `[class, method]` array.
      *
      * @throws RouterException If the provided error handler is not callable or `null` was provided.
-     * @see https://luminova.ng/docs/0.0.0/routing/dynamic-uri-placeholder
-     * @see https://luminova.ng/docs/0.0.0/attributes/error
+     * @link https://luminova.ng/docs/0.0.0/routing/dynamic-uri-segment-pattern-placeholder
+     * @link https://luminova.ng/docs/0.0.0/attributes/http-class-scope-error-attr
      * 
      * @signature - $onError Signature:
      * 

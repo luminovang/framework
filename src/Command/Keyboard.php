@@ -13,6 +13,9 @@ namespace Luminova\Command;
 
 use Luminova\Exceptions\RuntimeException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/cli-tools/keyboard-events
+ */
 final class Keyboard
 {
     // Arrow keys

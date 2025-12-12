@@ -91,7 +91,7 @@ class Openssl implements EncryptionInterface
      * @throws EncryptionException When an invalid cipher method or block size is used.
      * @see  Luminova\Security\Encryption\Crypter
      *       Helper class that applies application-level encryption configuration.
-     * @link https://luminova.ng/docs/0.0.0/encryption/driver Documentation.
+     * @link https://luminova.ng/docs/0.0.0/encryptions/encryption-driver Documentation.
      */
     public function __construct(?string $key = null, ?string $method = null, int $size = 16)
     {
@@ -451,7 +451,7 @@ class Openssl implements EncryptionInterface
     /**
      * Decode cypher message.
      * 
-     * @return array|null Return cypher payload.
+     * @return array{cipher: string, isLegacy: bool, mac: string|false|null, method: mixed, nonce: string, tag: string|false|null}|null Return cypher payload.
      * @throws EncryptionException
      */
     private function decode(): array

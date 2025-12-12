@@ -25,6 +25,9 @@ use \Psr\Log\{
     LoggerAwareInterface
 };
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/error-logging/logger-aware
+ */
 class LoggerAware extends AbstractLogger implements LoggerAwareInterface
 {
     use LoggerAwareTrait;

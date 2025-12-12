@@ -49,6 +49,8 @@ use Luminova\Exceptions\{RuntimeException, Http\RequestException, BadMethodCallE
  * @method static PromiseInterface deleteAsync(UriInterface|string $url, array $options = [])
  * @method static PromiseInterface headAsync(UriInterface|string $url, array $options = [])
  * @method static PromiseInterface optionsAsync(UriInterface|string $url, array $options = [])
+ *
+ * @see https://luminova.ng/docs/0.0.0/http-clients/http-clients-network-utility
  */
 final class Network
 {

@@ -15,6 +15,9 @@ use Luminova\Luminova;
 use \RuntimeException;
 use \InvalidArgumentException;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/boot/autoload
+ */
 final class Autoloader
 {
     private static bool $registered = false;

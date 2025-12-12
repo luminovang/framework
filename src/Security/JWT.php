@@ -87,7 +87,7 @@ final class JWT implements LazyObjectInterface
      * @param string|null $iss JWT issuer claim (default: APP_URL).
      * @param string|null $aud JWT audience claim (default: APP_URL . '/api').
      *
-     * @link https://luminova.ng/docs/0.0.0/security/jwt
+     * @link https://luminova.ng/docs/0.0.0/security-validations/jwt-authentication
      * 
      * > **Note:**
      * > All file stored keys are located in '/writeable/auth/jwt'.
@@ -115,7 +115,7 @@ final class JWT implements LazyObjectInterface
      *
      * @return self Return a shared JWT instance.
      * 
-     * @link https://luminova.ng/docs/0.0.0/security/jwt
+     * @link https://luminova.ng/docs/0.0.0/security-validations/jwt-authentication
      * 
      *  > **Note:**
      * > All file stored keys are located in '/writeable/auth/jwt'.

@@ -22,6 +22,9 @@ use Luminova\Storage\Filesystem;
 use function Luminova\Funcs\make_dir;
 use Luminova\Exceptions\{RuntimeException, CacheException, InvalidArgumentException};
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/caching/file-cache
+ */
 final class FileCache extends AbstractCache
 {
     /**

@@ -13,6 +13,9 @@ namespace Luminova\Attributes;
 
 use \Attribute;
 
+/**
+ * @see https://luminova.ng/docs/0.0.0/attributes/assert-controllers-include-attr
+ */
 #[Attribute(Attribute::TARGET_CLASS)]
 final class AllowIncludes
 {

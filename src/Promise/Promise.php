@@ -129,7 +129,7 @@ final class Promise implements PromiseInterface
      * 
      * @throws RuntimeException If the provided handlers are invalid or unsupported 
      *      and no error handler was registered to handler exceptions.
-     * @link https://luminova.ng/docs/0.0.0/utilities/promise-object
+     * @link https://luminova.ng/docs/0.0.0/promise-object-resolvers/resolving-promise
      * 
      * @example Using an executor
      * ```php
