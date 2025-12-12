@@ -21,6 +21,7 @@ if (!function_exists('__error_get_debug_tracing')) {
      * @return void
      */
     function __error_get_debug_tracing(array $trace, ?string $file = null): void {
+        $hiddenTrace = 0;
         krsort($trace);
 ?>
     <h3>BACKTRACE</h3>
@@ -42,15 +43,18 @@ if (!function_exists('__error_get_debug_tracing')) {
                 <?php continue; ?>
             <?php endif; ?>
 
-             <?php if(isset($row['file'])): ?>
-                <?php if(
-                    $file !== null
-                    && !str_ends_with($row['file'], 'index.php') 
-                    && !str_ends_with($row['file'], $file)
-                ): ?>
-                    <?php continue; ?>
-                <?php endif; ?>
-                <li>
+            <?php if(isset($row['file'])): ?>
+                <?php 
+                    $hideEntry = (
+                        $file !== null
+                        && !str_ends_with($row['file'], 'index.php') 
+                        && !str_ends_with($row['file'], $file)
+                    ); 
+
+                    $hiddenTrace += (int) $hideEntry;
+                ?>
+
+                <li class="<?= $hideEntry ? 'hidden-trace' : ''; ?>">
                     <p>
                         <?php if (is_file($row['file'])) : ?>
                             <?php if (isset($row['function']) && in_array($row['function'], ['include', 'include_once', 'require', 'require_once'], true)): ?>
@@ -111,5 +115,29 @@ if (!function_exists('__error_get_debug_tracing')) {
             <?php endif; ?>
         <?php endforeach; ?>
     </ol>
+    <?php if($hiddenTrace > 0): ?>
+        <p class="trace-note">
+            <em>
+                Note: <?= $hiddenTrace ?> trace entries are hidden. <button id="toggle-hidden-traces" onclick="return toggleHiddenTraces();">View all entries.</button>
+            </em>
+        </p>
+        <script>
+            function toggleHiddenTraces() {
+                const toggleButton = document.getElementById('toggle-hidden-traces');
+                const hiddenTraces = document.querySelectorAll('.hidden-trace');
+                hiddenTraces.forEach(trace => {
+                    
+                    if(trace.classList.contains('shown')){
+                        trace.classList.remove('shown');
+                        toggleButton.textContent = 'View all entries.';
+                    } else {
+                        trace.classList.toggle('shown');
+                        toggleButton.textContent = 'Hide hidden entries.';
+                    }
+                });
+                return false;
+            }
+        </script>
+    <?php endif; ?>
 <?php } 
 } ?>

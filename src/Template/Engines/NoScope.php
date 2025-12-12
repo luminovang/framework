@@ -12,43 +12,117 @@ declare(strict_types=1);
 namespace Luminova\Template\Engines;
 
 use Luminova\Debugger\Tracer;
-use Luminova\Exceptions\RuntimeException;
+use Luminova\Exceptions\LogicException;
 
 /**
- * Creates and returns the guard object used when template isolation is disabled.
+ * Guard object used when template isolation is disabled.
  *
- * The exception includes the file and line where `$self` was accessed, making it
- * easier to spot improper usage during development.
- * 
- * @throws RuntimeException When `$self` is accessed in non-isolation mode.
+ * Prevents access to the `$self` keyword and throws a logic exception
+ * whenever an unsupported interaction occurs.
+ *
+ * The exception includes the file and line where `$self` was accessed
+ * to simplify debugging during development.
+ *
+ * @throws LogicException When `$self` is accessed in non-isolation mode.
  */
-final class NoScope 
+final class NoScope extends SelfKeyword
 {
     /**
-     * Guard instance that traps all `$self` interactions.
+     * {@inheritDoc}
+     * 
+     * Handles access to inaccessible or undefined properties.
      *
-     * @param int $id
+     * @return never
+     * @throws LogicException When accessed.
      */
-    public function __construct(private int $id = 0) {$this->id = spl_object_id($this);}
-    public function __id():int { return $this->id; }
-    public function __is(int $id):bool { return $this->id === $id; }
-    public function __get(string $p) { $this->e(); }
-    public function __call(string $m, array $args) { $this->e(); }
-    public function __set(string $p, mixed $v){ $this->e(); }
-    public function __toString() { $this->e(); }
+    public function __get(string $property): never
+    {
+        self::e();
+    }
 
-    private function e(): void
+    /**
+     * {@inheritDoc}
+     * 
+     * Handles attempts to modify inaccessible or undefined properties.
+     *
+     * @return never
+     * @throws LogicException When accessed.
+     */
+    public function __set(string $property, mixed $value): never
+    {
+        self::e();
+    }
+
+    /**
+     * {@inheritDoc}
+     * 
+     * Handles attempts to check if property isset.
+     * 
+     * @return bool Always return false.
+     */
+    public function __isset(string $property): false
+    {
+        return false;
+    }
+
+    /**
+     * {@inheritDoc}
+     * 
+     * Handles attempts to unset inaccessible or undefined properties.
+     *
+     * @return never
+     * @throws LogicException When accessed.
+     */
+    public function __unset(string $property): never
+    {
+        self::e();
+    }
+
+    /**
+     * {@inheritDoc}
+     * 
+     * Handles calls to inaccessible or undefined methods.
+     *
+     * @return never
+     * @throws LogicException When accessed.
+     */
+    public function __call(string $method, array $arguments): never
+    {
+        self::e();
+    }
+
+    /**
+     * {@inheritDoc}
+     * 
+     * Handles attempts to convert the guard to a string.
+     *
+     * @return never
+     * @throws LogicException When accessed.
+     */
+    public function __toString(): never
+    {
+        self::e();
+    }
+
+    /**
+     * Throws a logic exception with the original access location.
+     *
+     * @return never
+     * @throws LogicException When `$self` is accessed in non-isolation mode.
+     */
+    private static function e(): never
     {
         [$file, $line] = Tracer::trace(2);
-        $e = new RuntimeException(
-            'Using "$self" is not available in non-isolation mode. ' .
-            'Enable "templateIsolation" in template configuration to use "$self" keyword.'
+
+        $exception = new LogicException(
+            'The "$self" keyword is only available in isolation mode. ' .
+            'Enable template isolation via "App\Config\Template->$templateIsolation" to use it.'
         );
 
-        if($file){
-            $e->setLine($line)->setFile($file);
+        if ($file) {
+            $exception->setLine($line)->setFile($file);
         }
 
-        throw $e;
+        throw $exception;
     }
 }

@@ -107,7 +107,11 @@ final class Smarty
      * @return static Return a static instance.
      * @throws RuntimeException
      */
-    public static function getInstance(TemplateConfig $config, string $root, array $options = []): static
+    public static function getInstance(
+        TemplateConfig $config, 
+        string $root, 
+        array $options = []
+    ): static
     {
         if(!self::$instance instanceof self){
             self::$instance = new self($config, $root, $options);
@@ -133,7 +137,6 @@ final class Smarty
      * Get smarty instance 
      * 
      * @return SmartyTemplate new instance 
-     * @throws RuntimeException
      */
     public function getClient(): SmartyTemplate
     {
@@ -171,7 +174,8 @@ final class Smarty
     /**
      * Get smarty environment instance.
      * 
-     * @param array<string, mixed> $classes Protected and Public classes registered in application controller.
+     * @param array<string,mixed> $classes Protected and 
+     *              Public classes registered in application controller.
      * 
      * @return self Luminova smarty class instance.
      */
@@ -253,7 +257,7 @@ final class Smarty
         }
 
         foreach (SmartyExtension::getPlugins('globals') as $var => $value) {
-            if($aliases === 'self'){
+            if($var === 'self'){
                 continue;
             }
 

@@ -172,7 +172,15 @@ final class Router implements RouterInterface
     /**
      * All registered routes.
      * 
-     * @var array $routes
+     * @var array{
+     *      http.routes: array, 
+     *      http.errors: array, 
+     *      http.after: array, 
+     *      http.middleware: array, 
+     *      cli.commands: array, 
+     *      cli.middleware: array, 
+     *      cli.groups: array, 
+     * } $routes
      */
     private static array $routes = [];
 
@@ -499,9 +507,12 @@ final class Router implements RouterInterface
     public function run(): void
     {
         Runtime::clearLastError();
+
+        $isForCommand = self::$method === 'CLI';
+        $isCommand = Runtime::isCommand();
         
         if(
-            (self::$method === 'CLI' || Runtime::isCommand()) 
+            ($isForCommand || $isCommand) 
             && self::hasCommand('no-profiling')
         ){
             Performance::disable();
@@ -511,55 +522,42 @@ final class Router implements RouterInterface
             Runtime::profiling('stop');
             exit(STATUS_SUCCESS);
         }
+        
+        $isInvalidCommand = ($isForCommand && !$isCommand);
 
-        $isCommand = self::$method === 'CLI';
+        if($isInvalidCommand || (!$isForCommand && $isCommand)){
+            RouterException::rethrow(
+                'invalid.request.method', 
+                ErrorCode::INVALID_REQUEST_METHOD, 
+                [self::$method, $isInvalidCommand ? 'CLI' : 'HTTP']
+            );
+        }
+
         $exitCode = STATUS_ERROR;
 
-        if($isCommand && !Runtime::isCommand()){
-            RouterException::rethrow('invalid.request.method', ErrorCode::INVALID_REQUEST_METHOD, [
-                self::$method,
-                'CLI'
-            ]);
-        }
-
-        if(!$isCommand && Runtime::isCommand()){
-            RouterException::rethrow('invalid.request.method', ErrorCode::INVALID_REQUEST_METHOD, [
-                self::$method,
-                'HTTP'
-            ]);
-        }
-
         try{
-            $exitCode = $isCommand 
+            $exitCode = $isForCommand 
                 ? self::runAsCommand() 
                 : self::runAsHttp();
 
-            Runtime::profiling('stop', $isCommand ? self::$commands : null);
+            Runtime::profiling('stop', $isForCommand ? self::$commands : null);
             Runtime::tips();
-        }catch(Throwable $e){
-            if($e instanceof LuminovaException){
-                $e->handle();
-                return;
-            }
-
+        } catch(LuminovaException $e){
+            $e->handle();
+        } catch(Throwable $e){
             RouterException::handleException(
                 $e->getMessage(), 
                 $e->getCode(),  
                 $e->getPrevious()
             );
         } finally {
-            ob_start();
-
-            try{
-                self::getApp()->trigger(
+            self::tryPostHandler(
+                fn(): mixed => self::getApp()->trigger(
                     'onFinish', 
                     Runtime::get(Runtime::CLASS_METADATA)
-                );
-            } catch(Throwable $e){
-                Logger::exception($e);
-            }
-
-            ob_end_flush();
+                ),
+                self::getApp()::class . '::onFinish',
+            );
         }
 
         exit($exitCode);
@@ -826,61 +824,95 @@ final class Router implements RouterInterface
     }
 
     /**
-     * Triggers an HTTP error response and terminates route execution.
+     * Handle an HTTP error by resolving custom handlers 
+     * or terminating with a default response.
      *
-     * This method is invoked when no route matches or when a specific 
-     * HTTP error code must be returned. If `$global` is true, it prioritizes 
-     * the controller's `onTrigger` handler before falling back to custom 
-     * error routes or default error output.
+     * Automatically converts OPTIONS requests to 204 No Content when the error is
+     * triggered internally rather than manually. Cleans all output buffers before
+     * processing the error.
      *
-     * @param int $status HTTP status code to send (default: 404).
-     * @param bool $global Whether to invoke the global error handler first.
-     *                     If true, calls `AppError::onTrigger()` before checking other handlers.
+     * Error handling is resolved in the following order:
+     *
+     * 1. Execute a matching route-specific or global error handler, if registered.
+     * 2. Call `AppError::onTrigger()` when available.
+     * 3. Add the CORS preflight cache header for automatically handled OPTIONS requests.
+     * 4. Terminate with the default HTTP error response when no custom handler is available.
+     *
+     * In non-production environments, the default response includes possible causes
+     * to help diagnose missing controllers and error handler configuration issues.
+     *
+     * @param int $status The HTTP status code to trigger. Defaults to 404.
+     * @param bool $isManulTrigger Whether the error was triggered manually.
      *
      * @return never
      */
     private static function onTriggerError(
         int $status = 404, 
-        bool $global = false
+        bool $isManulTrigger = false
     ): never
     {
-        Runtime::cleanOutputBuffers('all');
-  
-        if($global && method_exists(AppError::class, 'onTrigger')){
-            AppError::onTrigger($status, self::getSegment());
-
-            exit;
-        }
+        static $hasGlobalHandler = null;
 
         if(self::handleErrors($status)){
             exit;
         }
 
-        if(!$global && method_exists(AppError::class, 'onTrigger')){
-            AppError::onTrigger($status, self::getSegment());
+        $isPerflight = !$isManulTrigger && Header::isPerflight();
 
-            exit;
+        if(!$isPerflight){
+            $hasGlobalHandler ??= method_exists(AppError::class, 'onTrigger');
+
+            if($hasGlobalHandler){
+                Runtime::cleanOutputBuffers('all');
+                AppError::onTrigger($status, self::getSegment());
+                exit;
+            }
         }
 
-        if(self::$method === 'OPTIONS'){
-            header('Access-Control-Max-Age: 86400');
-            Luminova::terminate(204, '');
-            exit;
+        // Handle OPTIONS requests as preflight requests.
+        $message = null;
+        $httpOutput = null;
+
+        if($isPerflight){
+            $status = 204;
+            $message = '';
+            $httpOutput = 'json';
+
+            if(!headers_sent()){
+                header('Access-Control-Max-Age: 86400');
+            }
         }
+
+        $httpOutput ??= self::isApiPrefix() ? 'json' : 'html';
 
         Luminova::terminate(
             $status,
-            match ($status) {
-            404 => 'The requested resource could not be found.',
-            405 => 'Request method "' . self::$method . '" is not allowed.',
-            401 => 'Authentication required but missing/invalid',
-            400 => 'The request is invalid or could not be processed.',
-            default => Runtime::isProduction()
-                ? 'An error occurred while processing your request.'
-                : "An error occurred:\n\n"
-                    . "- No controller is registered for the requested URL.\n"
-                    . "- No custom error handler is registered for this URL or its prefix.\n"
-                    . "- Check the controller's prefix pattern to ensure it does not exclude the requested URL.",
+            $message ?? match ($status) {
+                204 => '',
+                400 => 'The request is invalid or cannot be processed.',
+                401 => 'Authentication is required to access this resource.',
+                403 => 'You do not have permission to access this resource.',
+                404 => 'The requested resource could not be found.',
+                405 => 'The HTTP method "' 
+                    . self::$method 
+                    . '" is not allowed for this resource.',
+                408 => 'The request timed out.',
+                409 => 'The request conflicts with the current state of the resource.',
+                410 => 'The requested resource is no longer available.',
+                413 => 'The request payload exceeds the allowed size.',
+                415 => 'The requested content type is not supported.',
+                422 => 'The request data could not be validated.',
+                429 => 'Too many requests. Please try again later.',
+                500 => 'An internal server error occurred.',
+                501 => 'The requested functionality is not supported.',
+                502 => 'The server received an invalid response from an upstream server.',
+                503 => 'The service is temporarily unavailable. Please try again later.',
+                504 => 'The upstream server did not respond in time.',
+                default => 'An error occurred while processing your request.'
+                    . (Runtime::isProduction() ? '' : "\nPossible Cause:\n\n"
+                        . "- No controller is registered for the requested URL.\n"
+                        . "- No custom error handler is registered for this controller, URL or its prefix.\n"
+                        . "- Check the controller's prefix pattern to ensure it does not exclude the requested URL."),
             },
             httpOutput: self::isApiPrefix() ? 'json' : 'html'
         );
@@ -896,10 +928,10 @@ final class Router implements RouterInterface
      */
     private static function handleErrors(int $status): bool
     {
-        foreach (self::$routes['http.errors'] as $pattern => $callable) {
+        foreach ((self::$routes['http.errors'] ?? []) as $pattern => $callable) {
             $matches = [];
 
-            if(!self::matchUri($pattern, self::$uri, matches: $matches)){
+            if(!self::matchUri($pattern, self::$uri, $matches)){
                 continue;
             }
 
@@ -916,7 +948,7 @@ final class Router implements RouterInterface
     
         $root = self::$routes['http.errors']['/'] ?? null;
 
-        if(!$root){
+        if($root === '' || $root === null){
             return false;
         }
 
@@ -1118,6 +1150,7 @@ final class Router implements RouterInterface
         }
 
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+
         Runtime::cleanOutputBuffers('all');
 
         if($method === 'HEAD'){
@@ -1128,7 +1161,10 @@ final class Router implements RouterInterface
         if($method === 'POST'){
             $override = strtoupper(trim($_SERVER['HTTP_X_HTTP_METHOD_OVERRIDE'] ?? ''));
             
-            if ($override && in_array($override, ['PUT', 'DELETE', 'PATCH', 'OPTIONS'], true)) {
+            if (
+                $override 
+                && in_array($override, ['PUT', 'DELETE', 'PATCH', 'OPTIONS'], true)
+            ) {
                 self::$method = $override;
                 return;
             }
@@ -1318,22 +1354,81 @@ final class Router implements RouterInterface
             }
 
             if ($status === STATUS_SUCCESS) {
-                $after = self::getRoutes('http.after');
-                
-                if($after === []){
-                    return STATUS_SUCCESS;
-                }
-                
-                ob_start();
-                self::handleWebsite($after, self::$uri);
-                ob_end_clean(); 
-
-                return STATUS_SUCCESS;
+                return self::runPostMiddleware();
             }
         }
 
         self::onTriggerError($error);
         return STATUS_ERROR;
+    }
+
+    /**
+     * Executes post-request middleware and logs any errors or unexpected output.
+     *
+     * Post-middleware runs after the HTTP route handler has completed. Exceptions and
+     * captured output are logged without affecting the successful response status.
+     *
+     * @return int Returns STATUS_SUCCESS after execution, regardless of middleware errors.
+     */
+    private static function runPostMiddleware(): int
+    {
+        $after = self::getRoutes('http.after');
+
+        if ($after === []) {
+            return STATUS_SUCCESS;
+        }
+
+        self::tryPostHandler(
+            fn(): int => self::handleWebsite(
+                $after, 
+                self::$uri, 
+                isPostMiddleware: true
+            ),
+            'Post-middleware',
+        );
+
+        return STATUS_SUCCESS;
+    }
+
+    /**
+     * Executes a post-handler callback while capturing and logging errors and output.
+     *
+     * Any exceptions or unexpected output produced by the callback are logged
+     * without interrupting the request lifecycle or affecting the response.
+     *
+     * @param Closure $handler The callback to execute.
+     * @param string $label The handler label used to identify logged errors and output.
+     *
+     * @return void
+     */
+    private static function tryPostHandler(Closure $handler, string $label): void
+    {
+        $level = ob_get_level();
+        ob_start();
+
+        try {
+            $handler();
+        } catch (Throwable $e) {
+            Logger::tryLog('error', sprintf(
+                '%s produced an error: %s',
+                $label,
+                $e->getMessage()
+            ), ['file' => $e->getFile(), 'line' => $e->getLine()]);
+        } finally {
+            $output = '';
+
+            if (ob_get_level() > $level) {
+                $output = ob_get_clean() ?: '';
+            }
+        }
+
+        if ($output !== '') {
+            Logger::tryLog('error', sprintf(
+                '%s produced unexpected output: %s',
+                $label,
+                $output
+            ));
+        }
     }
 
     /**
@@ -1369,8 +1464,10 @@ final class Router implements RouterInterface
      * Handle a set of routes: if a match is found, execute the relating handling function.
      *
      * @param array<string,mixed> $routes Collection of route patterns and their handling functions.
-     * @param string $uri The view request URI path.
-     * @param bool $isMiddleware
+     * @param string $uri The request URI path.
+     * @param bool $isMiddleware If middleware return `STATUS_SUCCESS` when not match.
+     * @param bool $isPostMiddleware Indicate Whether caller is HTTP post-middleware 
+     *      (default: false).
      *
      * @return int Return status code.
      * @throws RouterException if method is not callable or doesn't exist.
@@ -1378,20 +1475,22 @@ final class Router implements RouterInterface
     private static function handleWebsite(
         array $routes,
         string $uri,
-        bool $isMiddleware = false
+        bool $isMiddleware = false,
+        bool $isPostMiddleware = false
     ): int 
     {
         foreach ($routes as $route) {
             $matches = [];
 
-            if (!self::matchUri($route['pattern'], $uri, matches: $matches)) {
+            if (!self::matchUri($route['pattern'], $uri, $matches)) {
                 continue;
             }
 
             return self::call(
                 $route['callback'],
                 self::routeMatchesToArgs($matches),
-                isHttpMiddleware: ($route['middleware'] ?? false)
+                isHttpMiddleware: ($route['middleware'] ?? false),
+                isPostMiddleware: $isPostMiddleware
             );
         }
 
@@ -1428,7 +1527,7 @@ final class Router implements RouterInterface
             if (
                 !$isHelpRoute 
                 && !$isMiddleware
-                && self::matchUri($route['pattern'], $queries['view'], matches: $matches)
+                && self::matchUri($route['pattern'], $queries['view'], $matches)
             ) {
                 $isMatch = true;
                 self::$commands['params'] = self::routeMatchesToArgs($matches);
@@ -1449,31 +1548,25 @@ final class Router implements RouterInterface
     /**
      * Convert captured URI parameters into trimmed method arguments.
      *
-     * Supports match results from both {@see preg_match()} and
-     * {@see preg_match_all()} when using {@see PREG_OFFSET_CAPTURE}.
-     * The complete URI match is excluded from the returned arguments.
+     * Processes capture results from {@see preg_match()} when using
+     * {@see PREG_OFFSET_CAPTURE} and {@see PREG_UNMATCHED_AS_NULL}.
+     * The complete URI match (index 0) is excluded from the returned arguments.
      *
-     * Unmatched optional parameters are returned as empty strings.
+     * Unmatched optional parameters are returned as null, while matched
+     * parameters are trimmed of surrounding whitespace and slashes.
      *
-     * @param array<int,array> $matches Regex matches returned with {@see self::matchUri()}.
+     * @param array<int,array{0:string|null,1:int}> $matches Regex matches returned by {@see self::matchUri()}.
      *
-     * @return string[] The captured and trimmed route arguments.
+     * @return array<int,string|null> The captured and trimmed route arguments.
      */
     private static function routeMatchesToArgs(array $matches): array
     {
         $params = [];
 
         foreach (array_slice($matches, 1) as $match) {
-            if (isset($match[0][0]) && is_array($match[0])) {
-                $match = $match[0];
-            }
-
-            if(($match[1] ?? -1) === -1){
-                $params[] = '';
-                continue;
-            }
-
-            $params[] = trim($match[0] ?? '', " \t\n\r/");
+            $params[] = ($match[1] === -1)
+                ? null
+                : trim($match[0] ?? '', " \t\n\r/");
         }
 
         return $params;
@@ -1482,17 +1575,15 @@ final class Router implements RouterInterface
     /**
      * Match a request URI against a route pattern and capture its parameters.
      *
-     * The pattern is matched against the complete URI using extended regular
-     * expression mode. Route matching is case-sensitive.
+     * Matches the complete URI using an anchored regular expression in extended
+     * mode. Matching is case-sensitive.
      *
-     * When `$matchAll` is true, all occurrences of the pattern are captured
-     * using {@see preg_match_all()}; otherwise, only the first match is captured
-     * using {@see preg_match()}.
+     * Captured values include their corresponding string offsets. Unmatched
+     * optional captures are represented as null with an offset of -1.
      *
      * @param string $pattern The route regular expression pattern.
      * @param string $uri The request URI to match.
-     * @param bool $matchAll Whether to capture all pattern matches.
-     * @param array &$matches Reference to store the matched values and offsets.
+     * @param array<int,array{0:string|null,1:int}> &$matches Reference to store captured values and their offsets.
      *
      * @return bool True if the pattern matches the URI, otherwise false.
      *
@@ -1504,14 +1595,15 @@ final class Router implements RouterInterface
     private static function matchUri(
         string $pattern,
         string $uri,
-        bool $matchAll = false,
         array &$matches = []
     ): bool 
     {
-        $regex = "#^{$pattern}$#x";
-        $result = $matchAll
-            ? preg_match_all($regex, $uri, $matches, PREG_OFFSET_CAPTURE)
-            : preg_match($regex, $uri, $matches, PREG_OFFSET_CAPTURE);
+        $result = preg_match(
+            "#^{$pattern}$#x",
+            $uri,
+            $matches,
+            PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL
+        );
 
         if ($result === false) {
             RouterException::handleException(sprintf(
@@ -1848,6 +1940,8 @@ final class Router implements RouterInterface
      *        (default: false).
      * @param bool $isHttpMiddleware Whether the callback is HTTP middleware
      *        (default: false).
+     * @param bool $isPostMiddleware Indicate Whether caller is HTTP post-middleware 
+     *      (default: false).
      *
      * @return int Response status returned by the executed callback.
      *
@@ -1859,9 +1953,12 @@ final class Router implements RouterInterface
         array $arguments = [],
         bool $forceInjection = false,
         bool $isCliMiddleware = false,
-        bool $isHttpMiddleware = false
+        bool $isHttpMiddleware = false,
+        bool $isPostMiddleware = false
     ): int 
     {
+        Runtime::cleanOutputBuffers('all');
+
         if ($callback instanceof Closure) {
             $isCommand = Runtime::isCommand() && isset($arguments['name']);
 
@@ -1892,7 +1989,8 @@ final class Router implements RouterInterface
                     $arguments,
                     forceInjection: $forceInjection
                 )),
-                $isHttpMiddleware
+                $isHttpMiddleware,
+                $isPostMiddleware
             );
         }
 
@@ -1908,7 +2006,8 @@ final class Router implements RouterInterface
             $arguments,
             $forceInjection,
             $isCliMiddleware,
-            $isHttpMiddleware
+            $isHttpMiddleware,
+            $isPostMiddleware
         );
     }
 
@@ -1921,6 +2020,7 @@ final class Router implements RouterInterface
      * @param bool $forceInjection Force use dependency injection.
      * @param bool $isCliMiddleware Indicate Whether caller is cli middleware (default: false).
      * @param bool $isHttpMiddleware Indicate Whether caller is HTTP middleware (default: false).
+     * @param bool $isPostMiddleware Indicate Whether caller is HTTP post-middleware (default: false).
      *
      * @return int Return status code.
      * @throws RouterException if method is not callable or doesn't exist.
@@ -1931,7 +2031,8 @@ final class Router implements RouterInterface
         array $arguments = [], 
         bool $forceInjection = false,
         bool $isCliMiddleware = false,
-        bool $isHttpMiddleware = false
+        bool $isHttpMiddleware = false,
+        bool $isPostMiddleware = false
     ): int 
     {
         if ($namespace === '') {
@@ -1946,15 +2047,18 @@ final class Router implements RouterInterface
         Runtime::add(Runtime::CLASS_METADATA, 'namespace', $namespace);
         Runtime::add(Runtime::CLASS_METADATA, 'method', $method);
         Runtime::add(Runtime::CLASS_METADATA, 'uri', self::$uri);
-        
 
         try {
             $class = new ReflectionClass($namespace);
 
-            if (!($class->isInstantiable() && $class->implementsInterface(RoutableInterface::class))) {
-                RouterException::rethrow('invalid.controller', ErrorCode::INVALID_CONTROLLER, [
-                    $namespace
-                ]);
+            if (
+                !($class->isInstantiable() && $class->implementsInterface(RoutableInterface::class))
+            ) {
+                RouterException::rethrow(
+                    'invalid.controller', 
+                    ErrorCode::INVALID_CONTROLLER, 
+                    [$namespace]
+                );
                 
                 return STATUS_ERROR;
             }
@@ -1964,10 +2068,15 @@ final class Router implements RouterInterface
             
             self::assertReturnTypes($caller, $namespace, $isCommand);
             
-            if ($caller->isPublic() && !$caller->isAbstract() && 
-                (
-                    !$caller->isStatic() || 
-                    ($caller->isStatic() && $class->implementsInterface(ErrorControllerInterface::class))
+            if (
+                $caller->isPublic() 
+                && !$caller->isAbstract() 
+                && (
+                    !$caller->isStatic()
+                    || (
+                        $caller->isStatic() 
+                        && $class->implementsInterface(ErrorControllerInterface::class)
+                     )
                 )
             ) {
                 if ($isCommand) {
@@ -2004,7 +2113,8 @@ final class Router implements RouterInterface
                         $arguments, 
                         $forceInjection
                     )),
-                    $isHttpMiddleware 
+                    $isHttpMiddleware,
+                    $isPostMiddleware
                 );
                 
                 if($isHttpMiddleware && $result === STATUS_ERROR){
@@ -2015,6 +2125,10 @@ final class Router implements RouterInterface
                 return $result;
             }
         } catch (Throwable $e) {
+            if($isPostMiddleware){
+                throw $e;
+            }
+
             $isFewArgs = str_contains($e->getMessage(), 'Too few arguments');
 
             if($isFewArgs || !($e instanceof LuminovaException)){
@@ -2045,6 +2159,7 @@ final class Router implements RouterInterface
             ErrorCode::INVALID_METHOD, 
             [$method]
         );
+
         return STATUS_ERROR;
     }
  
@@ -2067,9 +2182,14 @@ final class Router implements RouterInterface
      */
     private static function send(
         mixed $response, 
-        bool $isHttpMiddleware
+        bool $isHttpMiddleware,
+        bool $isPostMiddleware = false
     ): int
     {
+        if($isPostMiddleware){
+            return STATUS_SILENCE;
+        }
+
         if(is_int($response)){
             return (int) $response;
         }
@@ -2566,6 +2686,7 @@ final class Router implements RouterInterface
             '(:filepath)'     => '((?:[^/]+/)*[^/]+\.[^/]+)',
             '(:path)'         => '([^/]+(?:/[^/]+)+)',
 
+            '(:key)'          => '([a-z][a-z0-9-]*)',
             '(:uuid)'         => '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})',
             '(:ulid)'         => '([0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25})',
         ];

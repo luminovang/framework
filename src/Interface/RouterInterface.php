@@ -26,6 +26,23 @@ use Luminova\Interface\ContentResponseInterface;
  * Route callback:
  * `(Closure(mixed ...$args):T|int)|string`
  * 
+ * @phpstan-type RoutableControllers =
+ *      \Luminova\Base\Http\AbstractController
+ *      |\Luminova\Base\Cli\AbstractController
+ *      |object<\Luminova\Interface\RoutableInterface>
+ * 
+ * @phpstan-type HandlerResult =
+ *      ContentResponseInterface
+ *      |ResponseInterface
+ *      |0
+ *      |1
+ *      |2
+ * 
+ * @phpstan-type RoutableHandlers = 
+ *      (Closure(mixed ...$args): HandlerResult)
+ *      |class-string<RoutableControllers>
+ *      |string
+ * 
  * @phpstan-type HttpMethods 
  *      'GET'|
  *      'POST'|
@@ -144,7 +161,7 @@ interface RouterInterface
      *
      * @param string $pattern The URI pattern to match, such as `/`, `/home`,
      *                        or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The route handler
+     * @param RoutableHandlers|Closure|string $callback The route handler
      *        or controller action to execute.
      *
      * @return void
@@ -156,7 +173,7 @@ interface RouterInterface
      *
      * @param string $pattern The URI pattern to match, such as `/`, `/search`,
      *                        or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The route handler
+     * @param RoutableHandlers|Closure|string $callback The route handler
      *        or controller action to execute.
      *
      * @return void
@@ -168,7 +185,7 @@ interface RouterInterface
      *
      * @param string $pattern The URI pattern to match, such as `/`, `/home`,
      *                        or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The route handler
+     * @param RoutableHandlers|Closure|string $callback The route handler
      *        or controller action to execute.
      *
      * @return void
@@ -180,7 +197,7 @@ interface RouterInterface
      *
      * @param string $pattern The URI pattern to match, such as `/`, `/home`,
      *                        or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The route handler
+     * @param RoutableHandlers|Closure|string $callback The route handler
      *        or controller action to execute.
      *
      * @return void
@@ -192,7 +209,7 @@ interface RouterInterface
      *
      * @param string $pattern The URI pattern to match, such as `/`, `/home`,
      *                        or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The route handler
+     * @param RoutableHandlers|Closure|string $callback The route handler
      *        or controller action to execute.
      *
      * @return void
@@ -204,7 +221,7 @@ interface RouterInterface
      *
      * @param string $pattern The URI pattern to match, such as `/`, `/home`,
      *                        or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The route handler
+     * @param RoutableHandlers|Closure|string $callback The route handler
      *        or controller action to execute.
      *
      * @return void
@@ -216,7 +233,7 @@ interface RouterInterface
      *
      * @param string $pattern The URI pattern to match, such as `/`, `/home`,
      *                        or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The route handler
+     * @param RoutableHandlers|Closure|string $callback The route handler
      *        or controller action to execute.
      *
      * @return void
@@ -230,11 +247,11 @@ interface RouterInterface
      * middleware returns `STATUS_ERROR`, route execution is stopped and the
      * request is not dispatched to the controller.
      *
-     * @param HttpMethods|string $methods The HTTP methods this middleware applies to,
+     * @param HttpMethods|string|non-empty-string $methods The HTTP methods this middleware applies to,
      *                        separated by `|`, such as `GET|POST`.
-     * @param string $pattern The URI pattern to match, such as `{segment}`,
+     * @param string|non-empty-string $pattern The URI pattern to match, such as `{segment}`,
      *                        `(:type)`, `/.*`, `/home`, or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The middleware
+     * @param RoutableHandlers|Closure|string $callback The middleware
      *        handler or controller action to execute.
      *
      * @return void
@@ -248,18 +265,18 @@ interface RouterInterface
     ): void;
 
     /**
-     * Register an HTTP "after" middleware handler.
+     * Register an HTTP post-middleware handler.
      *
-     * The middleware executes after the matched route handler completes and
-     * can be used for post-processing, cleanup, logging, or modifying the
-     * final response.
+     * The handler executes after the matched route's middleware and request
+     * handler complete successfully. Any output or errors produced during
+     * execution are discarded from the response and recorded in the error log.
      *
-     * @param HttpMethods|string $methods The HTTP methods this middleware applies to,
-     *                        separated by `|`, such as `GET|POST`.
+     * @param HttpMethods|string|non-empty-string $methods The HTTP methods this handler applies to,
+     *        separated by `|`, such as `GET|POST`.
      * @param string $pattern The URI pattern to match, such as `/`, `/home`,
-     *                        `{segment}`, `(:type)`, or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The middleware
-     *        handler or controller action to execute.
+     *        `{segment}`, `(:type)`, or `/user/([0-9]+)`.
+     * @param RoutableHandlers|Closure|string $callback The handler
+     *        closure or controller action to execute.
      *
      * @return void
      * @throws RouterException If the `$methods` parameter is empty.
@@ -295,11 +312,11 @@ interface RouterInterface
      * when the route matches. Multiple HTTP methods can be specified using
      * the `|` separator.
      *
-     * @param HttpMethods|string $methods The HTTP methods supported by the route, separated
+     * @param HttpMethods|string|non-empty-string $methods The HTTP methods supported by the route, separated
      *                        by `|`, such as `GET|POST|PUT` or `ANY`.
      * @param string $pattern The URI pattern to match, such as `/`, `/home`,
      *                        `{segment}`, `(:type)`, or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The route handler
+     * @param RoutableHandlers|Closure|string $callback The route handler
      *        or controller action to execute.
      *
      * @return void
@@ -335,7 +352,7 @@ interface RouterInterface
      *
      * @param string $pattern The URI pattern to match, such as `/`, `/home`,
      *                        `{segment}`, `(:type)`, or `/user/([0-9]+)`.
-     * @param (Closure(mixed ...$args):T|int)|string $callback The route handler or controller action.
+     * @param RoutableHandlers|Closure|string $callback The route handler or controller action.
      *
      * @return void
      */
@@ -395,14 +412,18 @@ interface RouterInterface
     /**
      * Trigger an HTTP error response and stop route processing.
      *
-     * Error handling is resolved in the following order:
+     * Automatically handles HTTP OPTIONS requests by returning a 204 No Content
+     * response. For other requests, error handling is resolved in the following order:
      *
-     * 1. Call `AppError::onTrigger()` when available.
-     * 2. Execute a matching route-specific error handler, if registered.
-     * 3. Execute the global (`/`) error handler, if registered.
-     * 4. Display the default error page when no custom handler is available.
+     * 1. Clean all output buffers.
+     * 2. Execute a matching route-specific or global error handler, if registered.
+     * 3. Call `AppError::onTrigger()` when available.
+     * 4. Return the default HTTP error response when no custom handler is available.
      *
-     * @param int $status The HTTP status code to trigger.
+     * In development environments, the default error response may include possible
+     * causes to help identify routing and error handler configuration issues.
+     *
+     * @param int $status The HTTP status code to trigger. Defaults to 404.
      *
      * @return void
      */

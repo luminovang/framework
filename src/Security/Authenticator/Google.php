@@ -132,7 +132,8 @@ class Google implements AuthenticatorInterface
     {
         if ($length <= 0 || $length % 8 !== 0) {
             throw new InvalidArgumentException(
-                "Secret generation error: Length ({$length}) must be a positive number divisible by 8."
+                "Secret generation error: Length ({$length}) 
+                must be a positive number divisible by 8."
             );
         }
 
@@ -161,7 +162,8 @@ class Google implements AuthenticatorInterface
             return false;
         }
 
-        $currentTime = Time::now($this->timezone)->getTimestamp();
+        $currentTime = Time::now($this->timezone)
+            ->getTimestamp();
 
         for ($i = -$discrepancy; $i <= $discrepancy; $i++) {
             $calculatedCode = $this->generateCode(

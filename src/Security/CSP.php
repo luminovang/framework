@@ -416,7 +416,7 @@ class CSP
      */
     public function sendHeader(): void
     {
-        Header::send($this->getHeaders(), true, enforceCors: false);
+        Header::send($this->getHeaders(), true, applyCorsHeaders: false);
     }
 
     /**

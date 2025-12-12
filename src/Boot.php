@@ -684,10 +684,32 @@ final class Boot
 
         defined('APP_BOOT_COMPLETED') || define('APP_BOOT_COMPLETED', true);
 
-        // If application is undergoing maintenance.
-        if(MAINTENANCE){
+        $error = [];
+        $isCommand = Runtime::isCommand();
+
+        if(!$isCommand && !Header::validateRequestCorsPolicy(error: $error)){
+            Luminova::terminate(
+                $error['status'], 
+                sprintf(
+                    '%s%s',
+                    $error['message'],
+                    (!empty($error['reason']) && !Runtime::isProduction()) 
+                        ? "\n" . $error['reason']
+                        : '' 
+                ),
+                httpOutput: Header::isPerflight() ? 'json' : null
+            );
+        }
+
+        if (MAINTENANCE){
             self::maintenance();
-        }else if(!Runtime::isCommand() && self::cache()){
+        }
+
+        if($isCommand){
+            return;
+        }
+
+        if(self::cache()){
             // If the view uri ends with `.extension`, 
             // then try serving the cached static version.
             exit(STATUS_SUCCESS);
@@ -724,10 +746,6 @@ final class Boot
 
         $version = $config['version'] ?? '';
         $target = $config['paths']['target'] ?? '';
-
-        if (is_callable($target)) {
-            $target = $target();
-        }
 
         $config['status'] = 0;
         $config['version'] = is_string($version) ? trim($version) : '';

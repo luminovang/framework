@@ -1013,7 +1013,8 @@ final class Luminova
 
         if (
             $accept === 'json'
-            || ($message[0] === '{' || $message[0] === '[')
+            || str_starts_with(ltrim($message), '{')
+            || str_starts_with(ltrim($message), '[')
             || str_contains($accept, 'json') 
             || (!$accept && Router::isApiRequest())
         ) {
@@ -1050,6 +1051,7 @@ final class Luminova
 
         Header::sendNoCacheHeaders($status, $type, $retry);
         Runtime::cleanOutputBuffers('all');
+
         echo $output;
 
         return $exitCode;

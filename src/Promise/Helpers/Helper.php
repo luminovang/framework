@@ -72,10 +72,15 @@ final class Helper
         
         if (!is_null($reason)) {
             $type = gettype($reason);
-            return new ErrorException("Promise rejected with non-exception value of type: {$type}");
+            
+            return new ErrorException(
+                "Promise rejected with non-exception value of type: {$type}"
+            );
         }
 
-        return new ErrorException('Promise rejected with an undefined reason.');
+        return new ErrorException(
+            'Promise rejected with an undefined reason.'
+        );
     }
 
     /**
@@ -83,7 +88,8 @@ final class Helper
      * 
      * @param callable $onFinally A callback to execute when the promise is settled.
      * @param mixed $value The current value of the promise.
-     * @param bool $raw Whether to return the raw value or wrap it into a `Rejected` if the promise fails.
+     * @param bool $raw Whether to return the raw value or wrap it into 
+     *          a `Rejected` if the promise fails.
      * 
      * @return PromiseInterface A promise that resolves after executing `$onFinally`.
      * @ignore

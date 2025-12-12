@@ -51,11 +51,11 @@ final class Layout implements Stringable
     private array $keys = [];
 
     /** 
-     * Whether the layout is in "processing" mode (template include should collect sections).
+     * Whether this instance is currently executing a layout template.
      * 
      * @var bool $process
      */
-    private bool $process = true;
+    private bool $process = false;
 
     /** 
      * Path to the selected layout file (absolute).
@@ -65,7 +65,7 @@ final class Layout implements Stringable
     private string $file = '';
 
     /** 
-     * Base folder (absolute) where templates are located.
+     * Base folder relative to the views root where templates are located.
      * 
      * @var string $base
      */
@@ -79,18 +79,11 @@ final class Layout implements Stringable
     private string $root = '';
 
     /** 
-     * Whether the template has been rendered and sections collected.
+     * Whether the selected template’s sections have been collected successfully.
      * 
      * @var bool $rendered
      */
     private bool $rendered = false;
-
-    /** 
-     * Current working section.
-     * 
-     * @var string|null $current
-     */
-    private ?string $current = null;
 
     /** 
      * Full resolved contents.
@@ -100,11 +93,23 @@ final class Layout implements Stringable
     private ?string $contents = null;
 
     /** 
-     * The last resolved file.
-     * 
-     * @var string|null $last
+     * @var array<string,string> $defaults 
      */
-    private ?string $last = null;
+    private array $defaults = [];
+
+    /** 
+     * Short names for nested sections.
+     * 
+     * @var array<string,string> $aliases
+     */
+    private array $aliases = [];
+
+    /**
+     * Output-buffer level at entry to the current render.
+     * 
+     * @var int $bufferLevel
+     */
+    private int $bufferLevel = 0;
 
     /**
      * When true, only sections are collected; top-level output is discarded.
@@ -113,23 +118,21 @@ final class Layout implements Stringable
      */
     private bool $collector = true;
 
-    /** 
-     * Shared instance of layout.
-     * 
-     * @var self|null $instance
+    /**
+     * Template isolation.
+     *
+     * @var bool $isolation
      */
-    private static ?self $instance = null;
+    private bool $isolation = false;
 
     /**
      * Create a new Layout instance.
      *
      * @param string|null $base Optional base folder under the views root (e.g. 'layouts').
      * @param string|null $module Optional module name (when HMVC is enabled).
-     * @param View|null $view Optional View instance; stored by reference (not cloned).
-     * @param bool $isolation Whether template isolation is enabled. If `true`, the `$self` variable will hold the view object, otherwise, `$this` is used directly in templates.
+     * @param View|null $view Optional View instance for accessing view properties.
      * 
-     * @throws RuntimeException When the module view root is not found.
-     * @throws RuntimeException When the base folder does not exist.
+     * @throws RuntimeException If the module or base directory is invalid or unavailable.
      *
      * @example - Example:
      * ```php
@@ -142,8 +145,7 @@ final class Layout implements Stringable
     public function __construct(
         ?string $base = null, 
         ?string $module = null, 
-        private ?View $view = null,
-        private bool $isolation = false
+        private ?View $view = null
     )
     {
         $this->root = Luminova::root('/resources/Views/');
@@ -155,90 +157,94 @@ final class Layout implements Stringable
         if($base){
             $this->base($base);
         }
-
-        $view = null;
     }
 
     /**
-     * Singleton method that returns a shared Layout instance.
+     * Create an independent Layout instance for the supplied view and configuration.
      *
      * @param string|null $base Optional base folder under the views root.
      * @param string|null $module Optional module name when HMVC is enabled.
-     * @param View|null $view Optional View instance.
-     * @param bool $isolation Whether template isolation is enabled. If `true`, the `$self` variable will hold the view object; otherwise, `$this` is used directly in templates.
+     * @param View|null $view Optional View instance for accessing view properties.
      *
-     * @return self Returns a shared Layout instance configured for the provided base/module/view.
-     * @throws RuntimeException When the module view root is not found.
-     * @throws RuntimeException When the base folder does not exist.
+     * @return self Returns a Layout instance configured for the provided base/module/view.
+     * @throws RuntimeException If the module or base directory is invalid or unavailable.
      * 
      * @example - Example:
      * ```php
-     * $layout = Layout::of('layouts', 'Blog', $view);
+     * $layout = Layout::of('layouts', 'Blog', $this);
      * 
-     * echo $layout->template('/scaffolding')->extend('section');
+     * echo $layout->template('/scaffolding')
+     *      ->extend('section');
      * ```
      */
     public static function of(
-        ?string $base = null, 
-        ?string $module = null, 
-        ?View $view = null,
-        bool $isolation = false
-    ): self
+        ?string $base = null,
+        ?string $module = null,
+        ?View $view = null
+    ): self 
     {
-        if(!self::$instance instanceof self){
-            self::$instance = new self($base, $module, $view, $isolation);
-        }
-
-        return self::$instance;
+        return new self($base, $module, $view);
     }
 
     /**
      * Import a layout file quickly (convenience wrapper).
      *
-     * This creates a new instance (module may be provided) and selects the template immediately.
+     * The new instance inherits the current views root, attached View, and isolation setting.
+     * Providing a module selects its views root when HMVC is enabled.
      *
-     * @param string $layout Template path relative to base 
-     *          (e.g. '/layouts/scaffolding' or 'layouts/scaffolding.php').
+     * @param string $layout Template path relative to the selected module's views root.
      * @param string|null $module Optional module name when HMVC is enabled.
      *
      * @return self Returns a prepared Layout instance with the template selected.
-     * @throws RuntimeException When the resolved layout file does not exist.
+     * @throws RuntimeException If the template is missing or resolves outside its allowed directory.
      *
      * @example - Example:
      * ```php
-     * // Immediately prepare the layout and then render a section
+     * // Render the imported layout
      * 
-     * echo $this->layout->import('/layouts/card')->extend();
+     * echo $this->layout->import('/layouts/card')->render();
      * 
-     * // app/resources/Views/layouts/card.php
+     * // resources/Views/layouts/card.php
      * ```
      * @example - HMVC Example:
      * ```php
-     * echo $this->layout->import('/layouts/card', 'Admin')->extend();
+     * echo $this->layout->import('/layouts/card', 'Admin')->render();
      * 
      * // app/Modules/Admin/Views/layouts/card.php
      * ```
      * 
      * > **Note:**
-     * > To change base, you must specify call `base()` before calling `extend` or `all`.
+     * Import paths are relative to the active module's views root unless a module is provided.
      */
     public function import(string $layout, ?string $module = null): self
     {
-        return (new self(module: $module, view: $this->view, isolation: $this->isolation))
-            ->template($layout);
+        $import = new self(
+            view: $this->view
+        );
+        
+        $import->templateIsolation($this->isolation);
+
+        $import->root = $this->root;
+
+        if ($module !== null) {
+            $import->module($module);
+        }
+
+        return $import->template($layout);
     }
 
     /**
      * Select the template file to render.
      *
      * The filepath may end with ".php" or not. The method resolves the absolute file path
-     * using the configured root and base. The file must exist.
+     * using the configured root and base. Selecting a template clears previously
+     * rendered output, captured sections, and section defaults.
      *
      * @param string $layout Template path relative to base 
      *              (e.g. '/layouts/scaffolding' or 'layouts/scaffolding.php').
      *
      * @return self Returns this Layout instance.
-     * @throws RuntimeException When the resolved layout file does not exist.
+     * @throws RuntimeException If the template is missing or resolves outside its allowed directory.
      *
      * @example - Example:
      * ```php
@@ -248,32 +254,74 @@ final class Layout implements Stringable
      * @example - Custom Example:
      * ```php
      * $layout = new Layout('layouts', null, $view);
+     * 
      * $layout->template('/scaffolding');
+     * 
      * echo $layout->extend('head');
      * ```
      */
     public function template(string $layout): self
     {
-        $layout = (substr($layout, -4) === '.php') ? substr($layout, 0, -4) : $layout;
         $layout = trim($layout, TRIM_DS);
+        $filename = $this->root . $this->base
+            . (str_ends_with($layout, '.php') 
+                ? $layout 
+                : "{$layout}.php");
+                
+        $directory = $this->root . $this->base;
+        $resolved = realpath($filename);
 
-        $filename = $this->root 
-            . $this->base 
-            . trim($layout, TRIM_DS) . '.php';
-
-        if (!is_file($filename)) {
+        if (
+            $resolved === false
+            || !$this->isWithin($resolved, $directory)
+            || !$this->isWithin($resolved, $this->root)
+            || !is_file($resolved)
+        ) {
             throw new RuntimeException(sprintf(
-                'Layout not found: %s', 
+                'Layout not found: %s',
                 Luminova::toDisplayPath($filename)
             ));
         }
 
-        $this->file = $filename;
+        $this->file = $resolved;
         $this->rendered = false;
+        $this->contents = null;
         $this->sections = [];
-        $this->keys = [];
-        //$this->current = null;
+        $this->defaults = [];
+        $this->aliases = [];
 
+        return $this;
+    }
+
+    /**
+     * Check whether a canonical path is the directory itself or a descendant.
+     *
+     * @param string $path Canonical path returned by realpath().
+     * @param string $directory Directory to resolve and use as the boundary.
+     *
+     * @return bool True if the directory resolves and contains the path.
+     */
+    private function isWithin(string $path, string $directory): bool
+    {
+        $root = realpath($directory);
+
+        return $root !== false
+            && ($path === $root || str_starts_with($path, $root . DIRECTORY_SEPARATOR));
+    }
+
+    /**
+     * Enable or disable template isolation.
+     * 
+     * Whether to expose the attached View as `$self`. 
+     * The layout itself is always available as `$this`.
+     *
+     * @param boolean $isolation Isolation enabled (default: `true`).
+     * 
+     * @return self Returns Layout instance.
+     */
+    public function templateIsolation(bool $isolation = true): self 
+    {
+        $this->isolation = $isolation;
         return $this;
     }
 
@@ -282,10 +330,10 @@ final class Layout implements Stringable
      * 
      * This method defines which directory under your view root should be treated as the layout container.
      *
-     * @param string $base Folder name inside the views root (e.g. 'layouts' or 'partials').
+     * @param string $base Directory relative to the views root. An empty string selects the root.
      *
      * @return self Returns this Layout instance.
-     * @throws RuntimeException When the base folder does not exist.
+     * @throws RuntimeException If the base directory is missing or resolves outside the views root.
      *
      * @example - Example:
      * ```php
@@ -295,19 +343,24 @@ final class Layout implements Stringable
      * // HMVC → /app/Modules/<Module>/Views/layouts/
      * ```
      */
-    public function base(string $base): self
+    public function base(string $base = '/'): self
     {
-        $basepath = $this->root . trim($base, TRIM_DS) . '/';
+        $base = trim($base, TRIM_DS);
+        $basepath = realpath($this->root . $base);
 
-        if (!is_dir($basepath)) {
+        if (
+            $basepath === false 
+            || !is_dir($basepath) 
+            || !$this->isWithin($basepath, $this->root)
+        ) {
             throw new RuntimeException(sprintf(
-                'Layout base: %s not found in : %s',
+                'Layout base: %s not found in: %s',
                 $base,
                 Luminova::toDisplayPath($this->root)
             ));
         }
 
-        $this->base = $basepath;
+        $this->base = ($base === '') ? '' : $base . '/';
         return $this;
     }
 
@@ -317,10 +370,10 @@ final class Layout implements Stringable
      * This method switches the Layout system to load templates from a specific module.
      * If HMVC is disabled, the method does nothing and simply returns the current instance.
      *
-     * @param string $module The HMVC custom module name (e.g, `Admin`, `Post`).
+     * @param string $module Module name such as `Admin`. An empty string or `/` selects the shared module views root.
      *
      * @return self Returns this Layout instance.
-     * @throws RuntimeException When the module view root is not found.
+     * @throws RuntimeException If the module name or its views root is invalid.
      *
      * @example - Example:
      * ```php
@@ -328,20 +381,39 @@ final class Layout implements Stringable
      *      ->template('/layouts/scaffolding');
      * ```
      */
-    public function module(string $module = ''): self
+    public function module(string $module = '/'): self
     {
         if (!Runtime::isHmvc()) {
             return $this;
         }
 
-        $module = trim($module);
-        View::isModule($module);
+        $module = trim($module, ' /');
 
-        $ctx = ($module === '') ? '' : $module . '/'; 
+        if (
+            $module !== '' 
+            && !View::isModule($module)
+        ) {
+            throw new RuntimeException(sprintf(
+                'Invalid module name: %s. 
+                Module names cannot contain path separators.', 
+                $module
+            ));
+        }
+
+        $ctx = ($module === '') ? '' : "{$module}/"; 
         $root = Luminova::root("/app/Modules/{$ctx}Views/");
 
-        if (!is_dir($root)) {
-            throw new RuntimeException(sprintf('Layout base module: %s not found: %s', $module, $root));
+        $resolved = realpath($root);
+        if (
+            $resolved === false 
+            || !is_dir($resolved) 
+            || !$this->isWithin($resolved, Luminova::root('/app/Modules/'))
+        ) {
+            throw new RuntimeException(sprintf(
+                'Layout base module: %s not found: %s', 
+                $module, 
+                $root
+            ));
         }
 
         $this->root = $root;
@@ -351,14 +423,12 @@ final class Layout implements Stringable
     /**
      * Begin capturing a layout section.
      *
-     * This marks the start of a named section. The section name is pushed onto
-     * the stack, and a new output buffer is started to capture everything printed
-     * until `end()` is called.
+     * During section collection, starts an output buffer for the named section.
+     * During full rendering, records the name so end() can validate the section pair.
      *
-     * @param string $name The section name (must not be empty).
+     * @param string $name Section name. Surrounding whitespace is trimmed.
      *
-     * @return void
-     * @throws RuntimeException If the section name is empty.
+     * @throws RuntimeException If the name is empty or the section buffer cannot be started.
      * 
      * @see self::end() Used to close the section and store its output.
      *
@@ -375,13 +445,21 @@ final class Layout implements Stringable
             return;
         }
 
-        if(!$name){
-            throw new RuntimeException('Section name must not be empty.');
+        $name = trim($name);
+
+        if($name === ''){
+            throw new RuntimeException(
+                'Section name must not be empty.'
+            );
+        }
+
+        if ($this->collector && !ob_start()) {
+            throw new RuntimeException(
+                'Unable to start layout section buffer.'
+            );
         }
 
         $this->keys[] = $name;
-        //$this->current = end($this->keys) ?: null;
-        $this->start();
     }
 
     /**
@@ -392,11 +470,12 @@ final class Layout implements Stringable
      * the section currently being closed. This helps catch mistakes in large
      * templates where nested sections can be hard to track.
      *
+     * Captured nested sections use dotted names such as `footer.social`.
+     * Their output is stored separately from the parent section.
+     *
      * @param string|null $name Expected section name for validation, or null to skip name checks.
      *
-     * @return void
-     * @throws RuntimeException If there is no active section to close,
-     *                          or if `$name` does not match the active section.
+     * @throws RuntimeException If the section is missing, the name mismatches, or the buffer level is unexpected.
      * 
      * @see begin() Use to start a section capturing.
      *
@@ -414,32 +493,49 @@ final class Layout implements Stringable
         }
 
         if ($this->keys === []) {
-            throw new RuntimeException('No active layout section to end');
+            throw new RuntimeException(
+                'No active layout section to end'
+            );
         }
 
-        $current = array_pop($this->keys);
-        //$this->current = end($this->keys) ?: null;
+        $current = end($this->keys);
 
         if ($name !== null && $name !== $current) {
             throw new RuntimeException(sprintf(
                 'Mismatched end() call. Expected section "%s", got "%s".', 
-                $name, 
-                $current
+                $current,
+                $name
             ));
         }
 
-        $this->collect($current);
+        if ($this->collector) {
+            if (ob_get_level() !== $this->bufferLevel + count($this->keys) + 1) {
+                throw new RuntimeException(
+                    'Unexpected output buffer level while closing a layout section.'
+                );
+            }
+
+            $section = implode('.', $this->keys);
+            $output = ob_get_clean();
+
+            $this->sections[$section] = ($output === false) ? '' : $output;
+
+            if ($section !== $current) {
+                $this->aliases[$current] = $section;
+            }
+        }
+
+        array_pop($this->keys);
     }
 
     /**
      * Get the content of a specific layout section.
      *
-     * This method ensures the template is rendered once and returns the output
-     * of the requested section. If the section does not exist, an empty string
-     * is returned.
+     * Collects sections on the first successful call for the selected template.
+     * Automatic placeholder replacement applies only to the returned string.
      *
-     * @param string $section The name of the section to retrieve.
-     * @param array<string,mixed> $options Optional data to pass into the layout scope.
+     * @param string $section Section name or dotted path such as `footer.social`.
+     * @param array<string,mixed> $options Template variables for the first collection and placeholder values for this call.
      * @param bool $autoDelimiter Whether to automatically replace all `{{ key }}`
      *                            placeholders within the section output.
      *
@@ -451,71 +547,61 @@ final class Layout implements Stringable
      * // Render template and get the 'footer' section
      * echo $this->layout->extend('footer', ['year' => 2025]);
      * ```
-     * > **Note:**
-     * > The `$options` array is also used to replace any matching `{{ key }}` 
-     * > placeholders inside the resolved layout sections. 
-     * >
-     * > Each key in `$options` is also extracted as a variable within the layout scope.
+     * Options from the attached View take precedence during placeholder replacement.
      */
     public function extend(string $section, array $options = [], bool $autoDelimiter = true): string
     {
-        if(!isset($this->sections[$section])){
-            $this->compile($options);
-        }
+        $this->compile($options);
+        $content = $this->sections[$this->toSectionKey($section)] ?? '';
 
-        if($autoDelimiter){
-            $this->replaceAll(array_merge(
-                $options, 
-                $this->view?->getOptions() ?? []
-            ), $section);
-        }
-
-        return $this->sections[$section] ?? '';
+        return $autoDelimiter 
+            ? $this->applyDelimiters($content, $options) 
+            : $content;
     }
 
     /**
-     * Return all captured sections.
+     * Collect and return the selected template’s sections.
+     *
+     * Automatic replacement applies to the returned map and preserves the captured content.
      * 
-     * @param array<string,mixed> $options Optional data to pass into the layout scope.
+     * @param array<string,mixed> $options Template variables for the first collection and placeholder values for this call.
      * @param bool $autoDelimiter Whether to automatically replace all `{{ key }}`
      *                            placeholders within the section output.
      *
-     * @return array<string,string> Returns an associative array of section name => content.
+     * @return array<string,string> Section names mapped to their output, including dotted names and available short aliases.
      * @throws RuntimeException When the template file cannot be loaded.
      * 
-     * > **Note:**
-     * > The `$options` array is also used to replace any matching `{{ key }}` 
-     * > placeholders inside the resolved layout sections. 
-     * >
-     * > Each key in `$options` is also extracted as a variable within the layout scope.
+     * Options from the attached View take precedence during placeholder replacement.
      */
     public function sections(array $options = [], bool $autoDelimiter = true): array
     {
-        if($this->sections === []){
-            $this->compile($options); 
+        $this->compile($options);
+        $sections = $this->sections;
+        foreach ($this->aliases as $name => $section) {
+            $sections[$name] ??= $sections[$section];
         }
 
-        if($autoDelimiter){
-            $this->replaceAll(array_merge(
-                $options, 
-                $this->view?->getOptions() ?? []
-            ));
+        if (!$autoDelimiter) {
+            return $sections;
         }
 
-        return $this->sections;
+        $replacements = array_merge($options, $this->view?->getOptions() ?? []);
+        return array_map(
+            static fn (string $content): string => self::substitute($content, $replacements),
+            $sections
+        );
     }
 
     /**
      * Render the selected layout template and return its full output.
      *
      * This method renders the layout file and returns the final combined output.
-     * It does not perform section mapping; it simply executes the template and
-     * captures the output from top to bottom. When the object is cast to a string,
-     * `__toString()` will call this method.
+     * Each call executes the template and captures its full output. The result is
+     * stored for later string conversion.
      *
      * @param array<string,mixed> $options Optional data passed into the template scope.
      * @param bool $autoDelimiter Whether to automatically replace all `{{ key }}`
-     *                            placeholders within the section output.
+     *                            placeholders in the full rendered output.
      *
      * @return string Returns the rendered layout output.
      * @throws RuntimeException If the template file cannot be loaded or resolved.
@@ -535,21 +621,14 @@ final class Layout implements Stringable
      * echo $this->layout->template('/layouts/scaffolding');
      * echo $this->layout->import('/layouts/scaffolding');
      * ```
-     * > **Note:**
-     * > The `$options` array is also used to replace any matching `{{ key }}` 
-     * > placeholders inside the resolved layout sections. 
-     * >
-     * > Each key in `$options` is also extracted as a variable within the layout scope.
+     * Template options from the attached View take precedence when replacing placeholders.
      */
     public function render(array $options = [], bool $autoDelimiter = true): string
     {
-        $this->resolve(options: $options);
+        $this->resolve($options);
 
-        if($autoDelimiter){
-            $this->replaceAll(array_merge(
-                $options, 
-                $this->view?->getOptions() ?? []
-            ));
+        if ($autoDelimiter) {
+            $this->contents = $this->applyDelimiters($this->contents, $options);
         }
 
         return $this->contents;
@@ -558,10 +637,9 @@ final class Layout implements Stringable
     /**
      * Resolve the layout without performing placeholder replacement.
      *
-     * This method renders the layout and populates all sections, but it does **not**
-     * apply any `{{ key }}` delimiter replacements. This allows you to manually call
-     * `replace()` or `replaceAll()` afterward if you need full control over the
-     * substitution process.
+     * This method renders the full layout without collecting sections. It does **not**
+     * apply automatic placeholder replacement. Call replace() or replaceAll()
+     * to update the stored output, then cast the instance to a string.
      *
      * @param array<string,mixed> $options Optional data passed into the layout scope.
      *
@@ -572,8 +650,10 @@ final class Layout implements Stringable
      */
     public function resolve(array $options = []): self
     {
-        $this->collector = false;
-        $this->compiler(options: $options);
+        $this->contents = $this->compiler(
+            $options, 
+            collect: false
+        );
 
         return $this;
     }
@@ -586,7 +666,7 @@ final class Layout implements Stringable
      *
      * @param string $section The name of the section to check.
      *
-     * @return bool Returns true if the section exists, false otherwise.
+     * @return bool True if the section exists, including registered fallback content. False if the section is missing or collection fails.
      *
      * @example - Example:
      * ```php
@@ -597,17 +677,13 @@ final class Layout implements Stringable
      */
     public function exists(string $section): bool
     {
-        if (isset($this->sections[$section])) {
-            return true;
-        }
-
         try {
             $this->compile();
         } catch (Throwable) {
             return false;
         }
 
-        return isset($this->sections[$section]);
+        return isset($this->sections[$this->toSectionKey($section)]);
     }
 
     /**
@@ -639,7 +715,7 @@ final class Layout implements Stringable
     }
 
     /**
-     * Replace a named placeholder in content with the provided value.
+     * Replace a placeholder in stored output, captured sections, or registered defaults.
      *
      * Named placeholders are defined with double curly braces, e.g. `{{placeholder}}`.
      * Optional spaces around the placeholder name are allowed (`{{ name }}`).
@@ -647,7 +723,7 @@ final class Layout implements Stringable
      * @param string $name Placeholder name without curly braces.
      * @param string $value Replacement content.
      * @param string|null $section Optional specific section to apply the replacement. 
-     *          If null, all sections are processed.
+     *          If null, also updates the stored full output.
      *
      * @return self Returns the Layout instance.
      *
@@ -662,29 +738,17 @@ final class Layout implements Stringable
      */
     public function replace(string $name, string $value, ?string $section = null): self
     {
-        $name = trim($name, " {}");
-
-        if(!$name || ($this->sections === [] && empty($this->contents))){
-            return $this;
-        }
-
-        return $this->replacement(
-            '/\{\{\s*' . preg_quote($name, '/') . '\s*\}\}/',
-            $value,
-            $section
-        );
+        return $this->replaceAll([$name => $value], $section);
     }
 
     /**
-     * Replace multiple placeholders in layout sections using an associative array.
+     * Replace placeholders in stored output, captured sections, or registered defaults.
      *
-     * Each array key represents the placeholder name (without braces), 
-     * and the value is the replacement content.
+     * Replacements are inserted literally. Collect sections or resolve the full
+     * layout before replacing placeholders in their output.
      *
-     * - Optionally, a specific `$section` can be targeted.
-     *
-     * @param array<string,string> $replacements Associative array of placeholder => value.
-     * @param string|null $section Optional section to replace in. If null, all sections are processed.
+     * @param array<string,mixed> $replacements Placeholder names mapped to scalar, Stringable, or null values. Other values are skipped.
+     * @param string|null $section Optional section to update. If null, also updates the stored full output.
      *
      * @return self Returns the Layout instance.
      *
@@ -699,33 +763,49 @@ final class Layout implements Stringable
      */
     public function replaceAll(array $replacements, ?string $section = null): self
     {
-        if (!$replacements || ($this->sections === [] && empty($this->contents))) {
+        if ($section !== null) {
+            if (isset($this->defaults[$section])) {
+                $this->defaults[$section] = self::substitute(
+                    $this->defaults[$section], 
+                    $replacements
+                );
+            }
+
+            $key = $this->toSectionKey($section);
+            
+            if (isset($this->sections[$key])) {
+                $this->sections[$key] = self::substitute(
+                    $this->sections[$key], 
+                    $replacements
+                );
+            }
+
             return $this;
         }
 
-        $patterns = [];
-        $values = [];
-        foreach ($replacements as $name => $value) {
-            $name = trim($name, " {}"); 
-            if ($name === '') continue;
-
-            $patterns[] = '/\{\{\s*' . preg_quote($name, '/') . '\s*\}\}/';
-            $values[] = $value;
+        if ($this->contents !== null) {
+            $this->contents = self::substitute(
+                $this->contents, 
+                $replacements
+            );
         }
 
-        if ($patterns === []) {
-            return $this;
-        }
-
-        return $this->replacement(
-            $patterns,
-            $values,
-            $section
+        $replace = static fn (string $content): string => self::substitute(
+            $content,
+            $replacements
         );
+
+        $this->sections = array_map($replace, $this->sections);
+        $this->defaults = array_map($replace, $this->defaults);
+
+        return $this;
     }
 
     /**
-     * Set default content for a section if not defined.
+     * Register fallback content for a missing or empty section.
+     *
+     * Before collection, the fallback is held until the template has had a chance
+     * to provide its own section content.
      *
      * @param string $section The section name to set default template.
      * @param string $content The default section content.
@@ -734,20 +814,31 @@ final class Layout implements Stringable
      */
     public function setDefault(string $section, string $content): self
     {
-        if ($section && (!isset($this->sections[$section]) || $this->sections[$section] === '')) {
-            $this->sections[$section] = $content;
+        if ($section === '') {
+            return $this;
+        }
+
+        $key = $this->toSectionKey($section);
+
+        if ($this->rendered) {
+            if (($this->sections[$key] ?? '') === '') {
+                $this->sections[$key] = $content;
+            }
+        } else {
+            if (($this->defaults[$section] ?? '') === '') {
+                $this->defaults[$section] = $content;
+            }
         }
 
         return $this;
     }
 
     /**
-     * Ensure the template has been rendered once and sections are available.
-     * 
-     * @param array $options An optional template options.
+     * Collect sections once and apply defaults after successful template execution.
      *
-     * @return void
-     * @throws RuntimeException When the template file cannot be loaded.
+     * @param array<string,mixed> $options Variables available to the template on its first successful collection.
+     *
+     * @throws Throwable If template execution or section collection fails.
      */
     private function compile(array $options = []): void
     {
@@ -755,150 +846,178 @@ final class Layout implements Stringable
             return;
         }
 
-        if(
-            $this->last === $this->file && 
-            (
-                (!$this->collector && $this->contents !== null) ||
-                ($this->collector && $this->sections !== [])
-            )
-        ){
-            return;
+        if ($this->file !== '' || $this->defaults === []) {
+            try {
+                $this->compiler($options, collect: true);
+            } catch (Throwable $exception) {
+                $this->sections = [];
+                $this->aliases = [];
+                throw $exception;
+            }
         }
 
-        $this->collector = true;
-        $this->rendered = true;
-        $this->sections = [];
-        $this->keys = [];
-        //$this->current = null;
+        foreach ($this->defaults as $section => $content) {
+            $key = $this->toSectionKey($section);
 
-        $this->compiler($options);
+            if (($this->sections[$key] ?? '') === '') {
+                $this->sections[$key] = $content;
+            }
+        }
+
+        $this->defaults = [];
+        $this->rendered = true;
     }
 
     /**
-     * Perform the actual template include and return captured output.
+     * Execute the selected template and clean up its output buffers.
      *
-     * When $collector is true the method will only execute the template to allow
-     * section collectors (begin/end) to run; it discards the top-level output.
+     * @param array<string,mixed> $options Variables to extract into the template scope.
+     * @param bool $collect Whether to capture named sections and discard top-level output.
      *
-     * This method is careful to restore output buffering levels in case of exceptions.
-     *
-     * @param array $options An optional template options.
-     *
-     * @return void
-     * @throws RuntimeException When the template file cannot be included.
+     * @return string Full output in render mode or an empty string in collection mode.
+     * @throws RuntimeException If the template is unavailable, rendering is reentrant, or sections or buffers are unbalanced.
+     * @throws Throwable If the included template throws.
      */
-    private function compiler(array $options = []): void
+    private function compiler(array $options, bool $collect): string
     {
-        if ($this->file === '' || !is_file($this->file)) {
-            throw new RuntimeException('Layout file not available for render.');
+        if ($this->process) {
+            throw new RuntimeException(
+                'Cannot render an already active layout instance. 
+                Use import() for nested layouts.'
+            );
         }
 
-        $__initialLevel = ob_get_level();
+        if ($this->file === '' || !is_file($this->file)) {
+            throw new RuntimeException(
+                'Layout file not available for render.'
+            );
+        }
+
+        $this->bufferLevel = ob_get_level();
+        $this->collector = $collect;
         $this->process = true;
 
         try {
-            ob_start();
-            $self = $this->isolation ? $this->view : null;
-
-            extract($options, EXTR_SKIP);
-            require $this->file;
-            $this->last = $this->file;
-
-            if ($this->collector) {
-                Runtime::cleanOutputBuffers('top');
-                $this->contents = null;
-                return;
+            if (!ob_start()) {
+                throw new RuntimeException(
+                    'Unable to start layout output buffer.'
+                );
             }
 
-            $this->contents = ob_get_clean() ?: '';
-        } catch (Throwable $e) {
-            Runtime::cleanOutputBuffers('all', $__initialLevel);
-            $this->process = false;
-            throw $e;
+            $this->includeTemplate($options);
+
+            if ($this->keys !== []) {
+                throw new RuntimeException(
+                    'Unclosed layout section: ' 
+                        . implode('.', $this->keys)
+                );
+            }
+
+            if (ob_get_level() !== $this->bufferLevel + 1) {
+                throw new RuntimeException(
+                    'Unexpected output buffer level after rendering the layout.'
+                );
+            }
+
+            $output = ob_get_clean();
+            return $collect || $output === false ? '' : $output;
         } finally {
+            while (ob_get_level() > $this->bufferLevel && @ob_end_clean()) {
+                // Discard only buffers opened while rendering this layout.
+            }
+
+            $this->keys = [];
             $this->process = false;
         }
     }
 
     /**
-     * Start capturing output for the current section.
+     * Include the selected file in the layout scope.
      *
-     * This opens a new output buffer so anything echoed between
-     * `begin()` and `end()` can be stored instead of sent to the browser.
-     * 
-     * If section collection is disabled, no buffer is started.
+     * Extracts options without overwriting local variables, including the
+     * reserved `$self` variable used to expose the View in isolation mode.
      *
-     * @return bool Returns true when a buffer is started, false otherwise.
+     * @param array<string,mixed> $options Variables to expose to the template.
+     *
+     * @throws Throwable If the included template throws.
      */
-    private function start(): bool 
+    private function includeTemplate(array $options): void
     {
-        return $this->collector ? ob_start() : false;
+        $self = $this->isolation 
+            ? $this->view 
+            : null;
+
+        extract($options, EXTR_SKIP);
+        
+        require $this->file;
     }
 
     /**
-     * Stop capturing output and save it under the given section name.
+     * Resolve a short section alias while giving exact section names precedence.
      *
-     * This method closes the active output buffer created by `start()`
-     * and stores the captured content into the `$sections` array.
+     * @param string $section Section name or dotted path to resolve.
      *
-     * If section collection is disabled, nothing is captured.
-     *
-     * @param string $section The name of the section being collected.
-     * 
-     * @return bool Returns true when the content is stored successfully,
-     *              false when no collection is active.
+     * @return string Canonical section key or the supplied name when no alias exists.
      */
-    private function collect(string $section): bool 
+    private function toSectionKey(string $section): string
     {
-        if ($this->collector) {
-            $this->sections[$section] = ob_get_clean() ?: '';
-            return true;
-        }
-
-        return false;
+        return isset($this->sections[$section]) 
+            ? $section 
+            : ($this->aliases[$section] ?? $section);
     }
 
     /**
-     * Perform a regex-based replacement on layout content or sections.
+     * Replace placeholders using call options and the attached View's options.
      *
-     * @param string|array $pattern Regex pattern(s) to search for.
-     * @param string|array $value Replacement string(s) corresponding to the pattern(s).
-     * @param string|null $section Optional section name to apply the replacement.
+     * @param string $content Output to process.
+     * @param array<string,mixed> $options Call options. Matching View options take precedence.
      *
-     * @return self Returns the Layout instance .
+     * @return string Output with matching placeholders replaced.
      */
-    private function replacement(
-        string|array $pattern, 
-        string|array $value, 
-        ?string $section = null
-    ): self
+    private function applyDelimiters(string $content, array $options): string
     {
-        if($this->sections === []){
-            $this->contents = preg_replace($pattern, $value, (string) $this->contents);
-            return $this;
+        return self::substitute(
+            $content,
+            array_merge(
+                $options, 
+                $this->view?->getOptions() ?? []
+            )
+        );
+    }
+
+    /**
+     * Substitute matching placeholders with literal values in a single pass.
+     *
+     * @param string $content Output containing optional double-brace placeholders.
+     * @param array<string,mixed> $replacements Values keyed by placeholder name. Supports scalar, Stringable, and null values.
+     *
+     * @return string Processed output with unmatched placeholders preserved.
+     */
+    private static function substitute(string $content, array $replacements): string
+    {
+        if ($replacements === [] || !str_contains($content, '{{')) {
+            return $content;
         }
 
-        if($section !== null){
-            if (isset($this->sections[$section])) {
-                $this->sections[$section] = preg_replace($pattern, $value, $this->sections[$section]);
+        $values = [];
+        foreach ($replacements as $name => $value) {
+            if ($value === null || is_scalar($value) || $value instanceof Stringable) {
+                $values[trim((string) $name, " {}")] = (string) $value;
             }
-
-            return $this;
         }
 
-        foreach ($this->sections as $key => &$content) {
-            $content = preg_replace($pattern, $value, $content);
-        }
-
-        unset($content);
-        return $this;
+        return preg_replace_callback(
+            '/\{\{\s*([^{}]+?)\s*\}\}/',
+            static fn (array $match): string => $values[trim($match[1])] ?? $match[0],
+            $content
+        ) ?? $content;
     }
 
     /**
      * Concatenate content to a layout section.
      *
      * This method adds content to a named section either at the beginning or the end.
-     * It ensures the section exists by resolving the layout if needed.
+     * Collects the template sections if needed and creates the named section if it is missing.
      *
      * @param string $section The section name to which the content will be added.
      * @param string $content The content to add to the section.
@@ -920,18 +1039,16 @@ final class Layout implements Stringable
         string $position = 'start'
     ): self
     {
-        if (!isset($this->sections[$section])) {
-            $this->compile(); 
-
-            if (!isset($this->sections[$section])) {
-                $this->sections[$section] = '';
-            }
-        }
+        $this->compile();
+        $section = $this->toSectionKey($section);
+        $this->sections[$section] ??= '';
 
         if($position === 'start'){
-            $this->sections[$section] = $content . $this->sections[$section];
+            $this->sections[$section] = $content 
+                . $this->sections[$section];
         }else{
-            $this->sections[$section] = $this->sections[$section] . $content;
+            $this->sections[$section] = $this->sections[$section] 
+                . $content;
         }
 
         return $this;
@@ -954,7 +1071,7 @@ final class Layout implements Stringable
      * echo $this->layout->title;
      * ```
      */
-    protected function __get(string $property): mixed
+    public function __get(string $property): mixed
     {
         if ($property === 'layout') {
             return $this;
@@ -968,7 +1085,11 @@ final class Layout implements Stringable
             return $this->view->app;
         }
 
-        $result = $this->view->getProperty($property, true, false);
+        $result = $this->view->getProperty(
+            $property, 
+            true, 
+            false
+        );
 
         if($result === View::KEY_NOT_FOUND){
             return $this->view->__log($property);
@@ -995,30 +1116,47 @@ final class Layout implements Stringable
      * echo $this->layout->asset('/css/style.css');
      * ```
      */
-    protected function __call(string $method, array $arguments): mixed
+    public function __call(string $method, array $arguments): mixed
     {
         if (!$this->view instanceof View) {
-            throw new BadMethodCallException(sprintf('Unable to call "%s": no View instance attached.', $method));
+            throw new BadMethodCallException(sprintf(
+                'Unable to call "%s": no View instance attached.', 
+                $method
+            ));
         }
 
-        try{
-            return $this->view->__fromExport($method, $arguments, true);
-        }catch(Throwable $e){
-            if(($e instanceof BadMethodCallException) && method_exists($this->view, $method)){
+        try {
+            return $this->view->call($method, $arguments, true);
+        } catch(BadMethodCallException $e){
+            if(method_exists($this->view, $method)){
                 return $this->view->{$method}(...$arguments);
             }
 
+            throw $e;
+        } catch(Throwable $e){
             throw $e;
         }
     }
 
     /**
-     * Render the selected template layout and return all the output.
+     * Get the full stored layout output 
+     * or render the selected template on demand.
      *
-     * @return string Return all the layout output.
+     * @return string Return the layout output.
+     */
+    public function toString(): string 
+    {
+        return $this->contents 
+            ?? $this->render();
+    }
+
+    /**
+     * Return the rendered layout output.
+     *
+     * @return string Full layout output.
      */
     public function __toString(): string 
     {
-        return $this->contents ?? $this->render();
+        return $this->toString();
     }
 }

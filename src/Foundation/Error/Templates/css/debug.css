@@ -352,3 +352,27 @@ td pre {
 .trace td pre {
     margin: 0;
 }
+
+.hidden-trace:not(.shown) {
+    display: none;
+}
+
+.hidden-trace .source {
+  background: #302727;
+}
+
+.trace-note{
+    text-align: right;
+    font-weight: bold;
+}
+
+#toggle-hidden-traces {
+  background-color: #d7c3c6;
+  margin: 5px;
+  cursor: pointer;
+  color: #000109;
+  font-weight: bold;
+  border: 1px solid #d7c3c6;
+  border-radius: 20px;
+  padding: 4px 6px;
+}

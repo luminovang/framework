@@ -72,7 +72,7 @@ final class ViewCache
      * @param DateTimeInterface|int $expiration The expiration time for cached files in seconds (default: 0).
      * @param string $directory The directory where cached files will be stored (default: 'cache').
      * @param string|null $filename The cache filename (default: 'null').
-     * @param int|null $uri The request uri paths (default: 'null').
+     * @param string|null $uri The request uri paths (default: 'null').
      * @param bool|null $immutable Is immutable or not (default: 'null').
      */
     public function __construct(
@@ -437,12 +437,16 @@ final class ViewCache
         //}
 
         $now = time();
-        $fileMTime = $this->filename ? (@filemtime($this->filename) ?: $now) : $now;
+        $fileMTime = $this->filename 
+            ? (@filemtime($this->filename) ?: $now) 
+            : $now;
+
         $expiration = ($this->expiration === 0) 
             ? 31536000 * 5 
             : $this->expiration;
             
-        $length = (int) ($headers['Content-Length'] ?? strlen($content));
+        $length = (int) ($headers['Content-Length'] 
+            ?? strlen($content));
 
         $headers['Content-Type'] ??= Mime::findType($type);
         $headers['Content-Length'] = $length;
@@ -485,7 +489,8 @@ final class ViewCache
         self::$cache = [];
         self::$foundCacheLocation = null;
         
-        return $this->findCache() && $this->isCacheValid();
+        return $this->findCache() 
+            && $this->isCacheValid();
     }
 
     /**
@@ -500,7 +505,8 @@ final class ViewCache
         $type = strtolower($type);
         $t = self::$cache['tplType'] ?? '_';
 
-        return ($t === $type || ($t === 'text' && $type === 'txt'));
+        return $t === $type 
+            || ($t === 'text' && $type === 'txt');
     }
 
     /**
@@ -525,34 +531,27 @@ final class ViewCache
             return true;
         }
 
-        $pastVersions = Env::get('page.cache.app.versions', []);
-        if($pastVersions === []){
+        // If the URI matches the latest content patterns, skip older versions
+        if($this->isPreferredLatestContent()){
             return false;
-        }
-
-        // Prevent fallback to older versions if URI matches preferred latest-only paths
-        // This ensures certain pages (e.g., '/', 'users') always render fresh content
-        if ($this->uri !== null && ($patterns = Env::get('page.cache.latest.content', [])) !== []) {
-            foreach ($patterns as $pattern) {
-                if ($this->preferLatestContent($pattern)) {
-                    return false;
-                }
-            }
         }
 
         // Search in past version directories as a fallback
         $pastVersions = Env::get('page.cache.app.versions', []);
-        if ($pastVersions !== []) {
-            foreach ($pastVersions as $past) {
-                $file = $path . $past . '/' . $filename;
 
-                if (!is_file($file)) {
-                    continue;
-                }
+        if ($pastVersions === []) {
+            return false;
+        }
 
-                self::$foundCacheLocation = $file;
-                return true;
+        foreach ($pastVersions as $past) {
+            $file = "{$path}{$past}/{$filename}";
+
+            if (!is_file($file)) {
+                continue;
             }
+
+            self::$foundCacheLocation = $file;
+            return true;
         }
 
         return false;
@@ -561,18 +560,42 @@ final class ViewCache
     /**
      * Check if URL matches latest contents pattern.
      * 
-     * @param string $pattern The url pattern to match.
+     * This is used to determine if the cache should be bypassed for certain URIs.
      * 
      * @return bool Return true if match otherwise false.
      */
-    private function preferLatestContent(string $pattern): bool
+    private function isPreferredLatestContent(): bool
     {
-        if($this->uri === $pattern || ($pattern === '/' && $this->uri === '')){
-            return true;
+        if($this->uri === null){
+            return false;
         }
 
-        $pattern = str_replace('\*', '[^\/]+', preg_quote($pattern, '/'));
-        return preg_match('/^' . $pattern . '$/', (string) $this->uri) === 1;
+        $patterns = Env::get('page.cache.latest.content', []);
+
+        if($patterns === []){
+            return false;
+        }
+
+        foreach ($patterns as $pattern) {
+            if(
+                $this->uri === $pattern 
+                || ($pattern === '/' && $this->uri === '')
+            ){
+                return true;
+            }
+
+            $pattern = str_replace(
+                '\*', 
+                '[^\/]+', 
+                preg_quote($pattern, '/')
+            );
+
+            if(preg_match("/^{$pattern}$/", $this->uri) === 1){
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -588,7 +611,11 @@ final class ViewCache
  
         return (static function(string $_fn, string $_k): bool {
             include_once self::$foundCacheLocation;
-            if(function_exists($_fn) && ($lock = $_fn($_k)) !== false){
+
+            if(
+                function_exists($_fn) 
+                && ($lock = $_fn($_k)) !== false
+            ){
                 self::$cache = $lock;
                 return true;
             }
@@ -613,7 +640,10 @@ final class ViewCache
         if($burst && $this->maxBurst !== null){
             if ($this->maxBurst instanceof DateTimeInterface) {
                 $this->maxBurst = $this->maxBurst->getTimestamp();
-            } elseif (is_int($this->maxBurst) && $this->maxBurst <= 315360000) { 
+            } elseif (
+                is_int($this->maxBurst) 
+                && $this->maxBurst <= 315360000
+            ) { 
                 $this->maxBurst = time() + $this->maxBurst;
             }
 

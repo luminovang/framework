@@ -239,7 +239,7 @@ final class Response implements ContentResponseInterface
                 $this->headers
             ), 
             status: $this->status,
-            enforceCors: $validate
+            applyCorsHeaders: $validate
         );
 
         Runtime::cleanOutputBuffers('all');

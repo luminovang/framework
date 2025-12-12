@@ -331,7 +331,10 @@ final class Updater
                 self::delete($path);
             }
 
-            if ($main === null || (basename($dir) !== $main && is_dir($dir))) {
+            if (
+                ($main === null || (basename($dir) !== $main && is_dir($dir)))
+                && !str_ends_with(trim($dir, '/\\') . '/', self::FRAMEWORK_PATH)
+            ) {
                 rmdir($dir); 
             }
         } catch(\Throwable){}
@@ -678,16 +681,22 @@ final class Updater
      */
     private static function finalizeInstall(string $source, bool $isForUpdate): void
     {
+        $hasTodo = false;
+        $isForUpdate = $isForUpdate 
+            || self::isForUpdate();
+
         $base = self::appRoot() . '/';
         $sourcePath = $base . rtrim($source, '/\\') . '/';
 
-        $todoSource = $sourcePath . 'TODO.md';
-        $todoTarget = $base . 'TODO.md';
+        if($isForUpdate){
+            $todoSource = $sourcePath . 'TODO.md';
+            $todoTarget = $base . 'TODO.md';
 
-        $hasTodo = false;
-
-        if (is_file($todoSource) && self::fileChanged($todoSource, $todoTarget)) {
-            if (copy($todoSource, $todoTarget)) {
+            if (
+                is_file($todoSource) 
+                && self::fileChanged($todoSource, $todoTarget)
+                && copy($todoSource, $todoTarget)
+            ) {
                 self::delete($todoSource);
                 $hasTodo = true;
             }
@@ -697,31 +706,31 @@ final class Updater
 
         self::cleanup($sourcePath, 'framework');
 
-        if($isForUpdate)
-        self::writeln();
-        self::writeln('Optimizing Composer autoload files...', 'cyan');
-
-        exec(
-            self::whichComposer() 
-            . ' dump-autoload --optimize --no-dev  2>&1', 
-            $output, 
-            $code
-        );
-
-        foreach ($output as $line) {
-            self::writeln('  ' . $line);
-        }
-
-        if ($code !== 0) {
-            self::writeln();
-            self::writeln(
-                'Composer autoload optimization failed.',
-                'yellow'
-            );
-        }
-
-        $isForUpdate = self::isForUpdate();
         $action = $isForUpdate ? 'updated to' : 'installed';
+
+        if($isForUpdate){
+            self::writeln();
+            self::writeln('Optimizing Composer autoload files...', 'cyan');
+
+            exec(
+                self::whichComposer() 
+                . ' dump-autoload --optimize --no-dev  2>&1', 
+                $output, 
+                $code
+            );
+
+            foreach ($output as $line) {
+                self::writeln('  ' . $line);
+            }
+
+            if ($code !== 0) {
+                self::writeln();
+                self::writeln(
+                    'Composer autoload optimization failed.',
+                    'yellow'
+                );
+            }
+        }
 
         self::writeln();
         self::writeln(sprintf(

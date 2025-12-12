@@ -346,7 +346,7 @@ class Header implements LazyObjectInterface, Countable
             ifNotSent:   true, 
             charset:     false,
             status:      $status, 
-            enforceCors: false
+            applyCorsHeaders: false
         );
     }
 
@@ -367,7 +367,7 @@ class Header implements LazyObjectInterface, Countable
             ifNotSent:   true, 
             charset:     false,
             status:      204, 
-            enforceCors: false
+            applyCorsHeaders: false
         );
     }
 
@@ -381,16 +381,15 @@ class Header implements LazyObjectInterface, Countable
      * other headers remain unchanged.
      *
      * @param array<string,mixed> $headers Headers to normalize.
-     * @param bool $applyCors Whether to validate the configured CORS policy and apply to headers.
+     * @param bool $applyCorsHeaders Whether to validate the configured CORS policy and apply to headers.
      *
      * @return array<string,mixed> Returns the normalized headers.
      */
-    public static function parse(array $headers, bool $applyCors = false): array
+    public static function parse(array $headers, bool $applyCorsHeaders = false): array
     {
-        if ($applyCors) {
-            self::validateCorsPolicy(
-                $headers, 
-                terminateOnFailure: false
+        if ($applyCorsHeaders) {
+            self::applyRequestCorsPolicyHeaders(
+                headers: $headers
             );
         }
 
@@ -412,7 +411,7 @@ class Header implements LazyObjectInterface, Countable
      * @param bool $ifNotSent Skip sending if headers have already been sent.
      * @param bool $charset Append a charset to `Content-Type` when missing.
      * @param int|null $status HTTP status code to send.
-     * @param bool|null $enforceCors Whether to enforce the configured CORS policy.
+     * @param bool|null $applyCorsHeaders Whether to enforce the configured CORS policy.
      *
      * @return void
      *
@@ -424,7 +423,7 @@ class Header implements LazyObjectInterface, Countable
         bool $ifNotSent = true, 
         bool $charset = false,
         ?int $status = null,
-        ?bool $enforceCors = null
+        ?bool $applyCorsHeaders = null
     ): void 
     {
         $_SERVER['HTTP_LMV_SENT_CONTENT_TYPE'] = $headers['Content-Type'] 
@@ -434,10 +433,10 @@ class Header implements LazyObjectInterface, Countable
             return;
         }
         
-        $enforceCors ??= self::shouldEnforceCors();
+        $applyCorsHeaders ??= self::shouldEnforceCors();
 
-        if ($enforceCors && !self::validateCorsPolicy($headers)) {
-            return;
+        if ($applyCorsHeaders) {
+            self::applyRequestCorsPolicyHeaders(headers: $headers);
         }
 
         if ($status !== null) {
@@ -728,71 +727,100 @@ class Header implements LazyObjectInterface, Countable
     }
 
     /**
-     * Validate and prepare request headers for CORS compliance.
-     * 
-     * This method inspects the incoming request when it targets an API endpoint
-     * and ensures that the request origin, headers, and credentials adhere to
-     * the configured CORS policy.
-     * 
-     * Behavior:
-     * - Checks the `Origin` header:
-     *   - Terminates the request if the origin is missing and `forbidEmptyOrigin` is enabled.
-     *   - Validates the origin against `allowOrigins` and sets `Access-Control-Allow-Origin`.
-     * - Validates request headers against `allowHeaders` and sets `Access-Control-Allow-Headers`.
-     * - Sets `Access-Control-Allow-Credentials` based on configuration.
-     * 
-     * If any validation fails, the request is terminated immediately with
-     * an appropriate HTTP status and message.
-     * 
-     * @param array<string,string|int|float> &$headers Headers array to be modified with CORS response headers.
+     * Checks whether the incoming request complies with the configured CORS policy.
+     *
+     * Validates the request origin, HTTP method (for preflight requests), and
+     * requested headers against the configured security policies.
+     *
      * @param array<string,string|int|float>|null $reqHeaders Optional request headers to validate.
-     * @param bool $terminateOnFailure Whether to terminate the request on validation failure (default: true).
+     *
+     * @return bool Returns true if the request passes all CORS validations; otherwise false.
      * 
-     * @return bool Returns true if the request passes all validations; false if terminated.
+     * @see self::validateRequestCorsPolicy()
      */
-    private static function validateCorsPolicy(
+    public static function isValidRequestCorsPolicy(?array $reqHeaders = null): bool
+    {
+        return self::validateRequestCorsPolicy(
+            reqHeaders: $reqHeaders
+        );
+    }
+
+    /**
+     * Validates the request and prepares the corresponding CORS response headers.
+     *
+     * Modifies the supplied headers array with the appropriate CORS headers.
+     * Removes CORS headers when validation fails.
+     *
+     * @param array<string,string|int|float> &$headers Response headers to modify.
+     * @param array<string,string|int|float>|null $reqHeaders Optional request headers to validate.
+     *
+     * @return void
+     * 
+     * @see self::validateRequestCorsPolicy()
+     * @see self::isValidRequestCorsPolicy()
+     */
+    public static function applyRequestCorsPolicyHeaders(
         array &$headers,
+        ?array $reqHeaders = null
+    ): void 
+    {
+        self::validateRequestCorsPolicy(
+            reqHeaders: $reqHeaders,
+            headers: $headers
+        );
+    }
+
+    /**
+     * Validates the incoming request against the configured CORS policy.
+     *
+     * @param array|null $reqHeaders Requested headers to validate.
+     * @param array $headers Response headers to populate.
+     * @param array{status:int,message:string,reason:?string} $error Validation error details.
+     *
+     * @return bool Returns true if the request passes the CORS policy.
+     * 
+     * @see self::isValidRequestCorsPolicy()
+     * @see self::applyRequestCorsPolicyHeaders()
+     */
+    public static function validateRequestCorsPolicy(
         ?array $reqHeaders = null,
-        bool $terminateOnFailure = true
+        array &$headers = [],
+        array &$error = []
     ): bool 
     {
+        $error = [];
+
+        $isProduction = Runtime::isProduction();
+        $isPreflight = self::isPerflight();
+
         $origin = self::findOriginDomain(
             rejectEmptyOrigin: Security::$forbidEmptyOrigin
         );
 
         if ($origin === null) {
-            self::removeCorsHeaders($headers);
+            $missingOrigin = Security::$forbidEmptyOrigin
+                && empty($_SERVER['HTTP_ORIGIN']);
 
-            if (!$terminateOnFailure) {
-                return false;
-            }
-
-            $error = [
-                403,
-                'Access denied: request origin not allowed.',
-                Runtime::isProduction() 
-                    ? null 
-                    : '\App\Config\Security::allowOrigins'
-            ];
-
-            if (Security::$forbidEmptyOrigin && empty($_SERVER['HTTP_ORIGIN'])) {
-                $error = [
-                    400,
-                    'Invalid request: missing origin.',
-                    Runtime::isProduction() 
-                        ? null 
-                        : '\App\Config\Security::forbidEmptyOrigin'
-                ];
-            }
-
-            Luminova::terminate(...$error);
-            return false;
+            return self::rejectCorsPolicy(
+                $missingOrigin ? 400 : 403,
+                $missingOrigin
+                    ? 'Invalid request: missing origin.'
+                    : 'Access denied: request origin not allowed.',
+                $isProduction ? null : (
+                    $missingOrigin
+                        ? '\App\Config\Security::forbidEmptyOrigin'
+                        : '\App\Config\Security::allowOrigins'
+                ),
+                $headers,
+                $error
+            );
         }
 
         $headers['Access-Control-Allow-Origin'] = $origin;
-        $headers['Access-Control-Allow-Credentials'] = ($origin !== '*' && Security::$allowCredentials) 
-            ? 'true' 
-            : 'false';
+
+        if ($origin !== '*' && Security::$allowCredentials) {
+            $headers['Access-Control-Allow-Credentials'] = 'true';
+        }
 
         if ($origin !== '*') {
             $headers['Vary'] = isset($headers['Vary'])
@@ -801,38 +829,80 @@ class Header implements LazyObjectInterface, Countable
         }
 
         if (Security::$exposeHeaders !== []) {
-            $headers['Access-Control-Expose-Headers'] =
-                implode(', ', Security::$exposeHeaders);
+            $headers['Access-Control-Expose-Headers'] = implode(
+                ', ',
+                Security::$exposeHeaders
+            );
         }
 
-        if (Security::$allowHeaders === []) {
-            return true;
+        if ($isPreflight) {
+            $method = strtoupper(trim(
+                $_SERVER['HTTP_ACCESS_CONTROL_REQUEST_METHOD'] ?? ''
+            ));
+
+            if ($method === '') {
+                return self::rejectCorsPolicy(
+                    400,
+                    'Invalid CORS preflight request.',
+                    headers: $headers,
+                    error: $error
+                );
+            }
+
+            $allowedMethods = array_map(
+                static fn(string $method): string => strtoupper(trim($method)),
+                Security::$allowMethods ?: [
+                    'GET', 'HEAD', 'POST', 'PUT',
+                    'PATCH', 'DELETE', 'OPTIONS', 'QUERY'
+                ]
+            );
+
+            if (!in_array($method, $allowedMethods, true)) {
+                return self::rejectCorsPolicy(
+                    403,
+                    'The requested HTTP method is not allowed.',
+                    $isProduction ? null : '\App\Config\Security::allowMethods',
+                    $headers,
+                    $error
+                );
+            }
+
+            $headers['Access-Control-Allow-Methods'] = implode(
+                ', ',
+                $allowedMethods
+            );
+
+            if (isset($_SERVER['HTTP_ACCESS_CONTROL_REQUEST_HEADERS'])) {
+                $reqHeaders = array_filter(
+                    array_map(
+                        'trim',
+                        explode(',', $_SERVER['HTTP_ACCESS_CONTROL_REQUEST_HEADERS'])
+                    ),
+                    static fn(string $header): bool => $header !== ''
+                );
+            }
         }
 
         $header = null;
 
-        if (self::isHeadersAllowed($reqHeaders, $header)) {
-            $headers['Access-Control-Allow-Headers'] =
-                implode(', ', Security::$allowHeaders);
-
-            return true;
+        if (
+            Security::$allowHeaders !== []
+            && !self::isHeadersAllowed($reqHeaders, $header)
+        ) {
+            return self::rejectCorsPolicy(
+                403,
+                "The requested header '{$header}' is not allowed.",
+                $isProduction ? null : '\App\Config\Security::allowHeaders',
+                $headers,
+                $error
+            );
         }
 
-        self::removeCorsHeaders($headers);
-
-        if (!$terminateOnFailure) {
-            return false;
+        if ($isPreflight && !empty($reqHeaders)) {
+            $headers['Access-Control-Allow-Headers'] = implode(', ', $reqHeaders);
         }
 
-        Luminova::terminate(
-            400,
-            "Invalid header: {$header} found in the request.",
-            Runtime::isProduction() 
-                ? null 
-                : '\App\Config\Security::allowHeaders'
-        );
-
-        return false;
+        return true;
     }
 
     /**
@@ -994,29 +1064,69 @@ class Header implements LazyObjectInterface, Countable
     }
 
     /**
-     * Check if CORS can be automatically enforced.
+     * Determine whether CORS should be automatically enforced for the current request.
      *
-     * @return bool
+     * Enforcement is determined by the configured CORS policy mode:
+     *
+     * - `none`: Disable automatic CORS enforcement.
+     * - `all`: Enforce CORS for all requests.
+     * - `api`: Enforce CORS for API requests.
+     * - `web`: Enforce CORS for non-API requests.
+     * - `preflight`: Enforce CORS only for valid CORS preflight requests.
+     * - Other values: Enforce CORS when the requested URI matches the configured prefix.
+     *
+     * A valid preflight request must use the OPTIONS method and include both the
+     * Origin and Access-Control-Request-Method headers {@see Security::$allowMethods}.
+     *
+     * @return bool Returns true if CORS should be automatically enforced.
      */
-    private static function shouldEnforceCors(): bool 
+    public static function shouldEnforceCors(): bool 
     {
         return match(Security::$httpCorsPolicyMode) {
             'none'  => false,
             'all'   => true,
             'api'   => Router::isApiRequest(),
             'web'   => !Router::isApiRequest(),
+            'preflight'   => self::isPerflight(),
             default => Router::isUriPrefix(Security::$httpCorsPolicyMode)
         };
     }
 
     /**
-     * Remove CORS headers.
+     * Determines whether the current request is a CORS preflight request.
      *
-     * @param array $headers
-     * 
-     * @return void
+     * A preflight request must use the OPTIONS method and include both the
+     * Origin and Access-Control-Request-Method headers.
+     *
+     * @return bool Returns true if the request is a CORS preflight request; otherwise false.
      */
-    private static function removeCorsHeaders(array &$headers): void
+    public static function isPerflight(): bool
+    {
+        return strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS'
+            && isset(
+                $_SERVER['HTTP_ORIGIN'],
+                $_SERVER['HTTP_ACCESS_CONTROL_REQUEST_METHOD']
+            );
+    }
+
+    /**
+     * Undocumented function
+     *
+     * @param int $status
+     * @param string $message
+     * @param string|null $reason
+     * @param array $headers
+     * @param array $error
+     * 
+     * @return bool
+     */
+    private static function rejectCorsPolicy(
+        int $status,
+        string $message,
+        ?string $reason = null,
+        array &$headers = [],
+        array &$error = []
+    ): bool 
     {
         unset(
             $headers['Access-Control-Allow-Origin'],
@@ -1025,5 +1135,13 @@ class Header implements LazyObjectInterface, Countable
             $headers['Access-Control-Allow-Methods'],
             $headers['Access-Control-Expose-Headers']
         );
+
+        $error = [
+            'status'  => $status,
+            'message' => $message,
+            'reason'  => $reason
+        ];
+
+        return false;
     }
 }

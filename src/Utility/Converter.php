@@ -324,12 +324,14 @@ final class Converter
             $value = '-' . $value;
         }
 
+        $finalValue = ($value === '') ? '0' : $value;
+
         if (!$withName) {
-            return (string) $value;
+            return (string) $finalValue;
         }
 
         if (!$withFullName) {
-            return $value . $unit;
+            return $finalValue . $unit;
         }
 
         $name = self::TIME_UNIT_NAMES[$unit];
@@ -338,7 +340,7 @@ final class Converter
             $name .= 's';
         }
 
-        return $value . ' ' . $name;
+        return "{$finalValue} {$name}";
     }
 
     /**

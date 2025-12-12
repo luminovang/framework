@@ -36,8 +36,8 @@ use Luminova\Components\Object\LazyObject;
 use \App\Config\Template as TemplateConfig;
 use function Luminova\Funcs\get_class_name;
 use Luminova\Foundation\Core\AbstractApplication;
-use Luminova\Template\Engines\{NoScope, Layout, Scope, Twig, Smarty, Proxy};
 use Luminova\Interface\{LazyObjectInterface, ExceptionInterface, PromiseInterface}; 
+use Luminova\Template\Engines\{Layout, Scope, Proxy, NoScope, Twig, Smarty, SelfKeyword};
 use Luminova\Exceptions\{
     ErrorException,
     JsonException,
@@ -548,7 +548,7 @@ final class View implements LazyObjectInterface
      */
     public function __call(string $method, array $arguments): mixed
     {
-        return $this->__fromExport($method, $arguments);
+        return $this->call($method, $arguments);
     }
 
     /**
@@ -567,7 +567,10 @@ final class View implements LazyObjectInterface
             || isset(self::RESERVED_OPTIONS['prefixed'][$name])
         ) {
             self::__throw(new RuntimeException(
-                sprintf('Immutable option property "$%s" is read-only and cannot be modified.', $name)
+                sprintf(
+                    'Immutable option property "$%s" is read-only and cannot be modified.',
+                    $name
+                )
             ), 1);
         }
 
@@ -923,7 +926,7 @@ final class View implements LazyObjectInterface
      */
     public final function setModule(string $module = '/'): self
     {
-        $module = trim($module, '/');
+        $module = trim($module, ' /');
 
         if (!self::isModule($module)) {
             throw new RuntimeException(sprintf(
@@ -964,7 +967,9 @@ final class View implements LazyObjectInterface
     public static function isModule(string $module): bool
     {
         return $module !== '' 
-            && strpbrk($module, '/\\') === false;
+            && ($module === '.' 
+            || $module === '..'
+            || strpbrk($module, '/\\') === false);
     }
 
     /**
@@ -1858,28 +1863,35 @@ final class View implements LazyObjectInterface
     /**
      * Encodes an array or object as a JSON string.
      *
-     * @param array|object $value The data to encode as JSON.
+     * @param mixed $value The data to encode as JSON.
      * @param int $flags Optional JSON encoding flags.
      *
-     * @return string Returns the JSON-encoded data.
+     * @return string|null Returns the JSON-encoded data, or null on failure.
      *
-     * @throws JsonException If JSON encoding fails.
+     * @throws JsonException If JSON_THROW_ON_ERROR is enabled and encoding fails.
      *
      * @see self::toJsEmbedding()
      */
-    public final function toJson(
-        array|object $value,
+    public final function toJsonEncode(
+        mixed $value,
         int $flags = JSON_UNESCAPED_SLASHES
             | JSON_UNESCAPED_UNICODE
             | JSON_PRETTY_PRINT
-    ): string 
+            | JSON_THROW_ON_ERROR
+    ): ?string 
     {
+        $throwOnError = ($flags & JSON_THROW_ON_ERROR) === JSON_THROW_ON_ERROR;
+
         try {
             return json_encode(
                 $value,
                 $flags | JSON_THROW_ON_ERROR
-            );
+            ) ?: null;
         } catch (Throwable $e) {
+            if(!$throwOnError){
+                return null;
+            }
+
             throw new JsonException(
                 $e->getMessage(),
                 $e->getCode(),
@@ -1894,22 +1906,23 @@ final class View implements LazyObjectInterface
      * Applies JSON hexadecimal encoding flags to prevent characters in the
      * encoded data from being interpreted as HTML when embedded in a script.
      *
-     * @param array|object $value The data to encode for JavaScript embedding.
+     * @param array|object|string $value The data to encode for JavaScript embedding.
      * @param int $flags Optional JSON encoding flags.
      *
-     * @return string Returns the JSON-encoded data for JavaScript embedding.
+     * @return string|null Returns the JSON-encoded data for JavaScript embedding, or null on failure.
      *
      * @throws JsonException If JSON encoding fails.
      *
-     * @see self::toJson()
+     * @see self::toJsonEncode()
      */
     public final function toJsEmbedding(
-        array|object $value,
+        array|object|string $value,
         int $flags = JSON_UNESCAPED_SLASHES 
             | JSON_UNESCAPED_UNICODE
-    ): string 
+            | JSON_BIGINT_AS_STRING
+    ): ?string 
     {
-        return $this->toJson(
+        return $this->toJsonEncode(
             $value,
             $flags
             | JSON_HEX_TAG
@@ -1933,10 +1946,17 @@ final class View implements LazyObjectInterface
      * 
      * @codeCoverageIgnore
      */
-    public final function getProperty(string $name, bool $any = true, bool $resolve = true): mixed 
+    public final function getProperty(
+        string $name, 
+        bool $any = true, 
+        bool $resolve = true
+    ): mixed 
     {
         if ($any && $this->hasOption($name)) {
-            if($this->isIsolationObject && self::$config->variablePrefixing === null){
+            if(
+                $this->isIsolationObject 
+                && self::$config->variablePrefixing === null
+            ){
                 return null;
             }
             
@@ -1953,7 +1973,7 @@ final class View implements LazyObjectInterface
 
         $export = &self::$exports[$name];
 
-        return self::__exportResolver($export);
+        return self::exportResolver($export);
     }
 
     /**
@@ -2009,7 +2029,7 @@ final class View implements LazyObjectInterface
      *
      * @throws RuntimeException If target class does not exist.
      */
-    private static function __exportResolver(array &$export): mixed
+    private static function exportResolver(array &$export): mixed
     {
         if(!$export){
             return null;
@@ -2036,7 +2056,7 @@ final class View implements LazyObjectInterface
         return new $export['target']();
     }
 
-     /**
+    /**
      * Calls an exported method from the internal weak reference map.
      *
      * @param string $method The name of the exported method to call.
@@ -2050,7 +2070,7 @@ final class View implements LazyObjectInterface
      * 
      * @codeCoverageIgnore
      */
-    public final function __fromExport(
+    public final function call(
         string $method, 
         array $arguments,
         bool $throwable = false
@@ -2059,7 +2079,7 @@ final class View implements LazyObjectInterface
         if((self::$exports[$method] ?? null) !== null){
             $export = &self::$exports[$method];
 
-            $callable = self::__exportResolver($export);
+            $callable = self::exportResolver($export);
 
             if ($callable && is_callable($callable)) {
                 return $callable(...$arguments);
@@ -2067,7 +2087,7 @@ final class View implements LazyObjectInterface
         }
 
         $e = new BadMethodCallException(sprintf(
-            'Method "%s" does not exist in "%s" or is not exported.', 
+            'Method "%s" does not exist or is not exported by "%s"',
             $method, 
             self::class
         ));
@@ -2253,13 +2273,13 @@ final class View implements LazyObjectInterface
                 if ($selfAccess || str_contains($msg, 'Using $this when not in')) {
                     $e = new ErrorException(
                         sprintf(
-                            "%s. Use '\$self'%s.",
+                            "%s. Use '\$self'%s",
                             $msg,
                             $selfAccess
-                                ? " as a dedicated keyword for isolation rendering."
-                                : " or disable 'templateIsolation' in template configuration to access '\$this'."
+                                ? " as a dedicated keyword for isolation rendering"
+                                : " or disable template isolation via 'App\Config\Template->\$templateIsolation' to use '\$this'"
                         ),
-                        file: $e->getFile(),
+                        filename: $e->getFile(),
                         line: $e->getLine(),
                         previous: $e->getPrevious() ?? $e
                     );
@@ -2328,6 +2348,8 @@ final class View implements LazyObjectInterface
      * ```php
      * // $this is available, $self is guarded
      * echo $this->_title;
+     * $this->app->session->isOnline();
+     * 
      * $self->_active; // Throws RuntimeException
      * ```
      *
@@ -2336,66 +2358,78 @@ final class View implements LazyObjectInterface
      * // $self is available, $this is not
      * echo $self->_title;
      * $self->app->session->isOnline();
+     * 
+     * $this->_active; // Throws RuntimeException
      * ```
      */
     private function defaultTemplate(?array $options): mixed
     {
-        $tpl = function(object $self, ?array $options, string $_VIEW_TYPE, string $_VIEW_FILEPATH): mixed {
-            Runtime::set(Runtime::TEMPLATE_CONTEXT, $self->__id());
-
+        $tpl = function(
+            SelfKeyword $self, 
+            ?array $options, 
+            string $_VIEW_TYPE, 
+            string $_VIEW_FILEPATH
+        ): mixed {
             /** 
              * @var \Luminova\Template\View $this None isolation mode.
-             * @var \Luminova\Template\Engines\Scope<\Luminova\Template\View> $self Isolation mode.
+             * @var \Luminova\Template\Engines\SelfKeyword $self Isolation mode.
              */
             Runtime::setOutputHandler(true, false);
-            $returned = include $_VIEW_FILEPATH;
-            $isValidSignature = false;
+
+            $result = 1;
+            $exception = null;
+            $isSameObject = true;
 
             try{
-                $isValidSignature = $self->__is(Runtime::get(Runtime::TEMPLATE_CONTEXT));
-            } catch(Throwable){
-                $isValidSignature = false;
+                try{
+                    $result = include $_VIEW_FILEPATH;
+                } catch(Throwable $e) {
+                    $exception = $e;
+                } finally {
+                    $isSameObject = ($self instanceof SelfKeyword)
+                        && $self->isSameObject();
+                }
             } finally {
-                Runtime::remove(Runtime::TEMPLATE_CONTEXT, false);
+                if($exception instanceof Throwable){
+                    throw $exception;
+                }
+
+                if(!$isSameObject){
+                    $exception = new RuntimeException(sprintf(
+                        'Template "%s" attempted to reassign the reserved "$self" variable.',
+                        Luminova::toDisplayPath($_VIEW_FILEPATH)
+                    ));
+                    throw $exception->setFile($_VIEW_FILEPATH)->setLine(1);
+                }
             }
 
-            if(!$isValidSignature){
-                throw new RuntimeException(sprintf(
-                    'Template "%s" attempted to override "$self". ' 
-                    . 'The "$self" variable is reserved and cannot be changed',
-                    Luminova::toDisplayPath($_VIEW_FILEPATH)
-                ));
-            }
-
-            if($returned === 1){
+            if($result === 1){
                 return ob_get_clean() ?: '';
             }
 
-            return $returned;
+            return $result;
         };
 
+        $isIsolated = self::$config->templateIsolation;
+
         if(self::$config->enablePhpTemplateLayout){
-            $this->layout = new Layout(
+            $this->layout = (new Layout(
                 $this->subfolder, 
                 $this->module,
-                $this,
-                self::$config->templateIsolation
-            );
+                $this
+            ))->templateIsolation($isIsolated);
         }
 
         self::extractOptions($options);
-        
-        if(!self::$config->templateIsolation){
-            return $tpl->bindTo($this, null)(
-                new NoScope(),
-                $options, 
-                $this->type, 
-                $this->filepath
-            );
-        }
 
-        return $tpl->bindTo(null, null)(
-            new Scope($this), 
+        $newSelf = $isIsolated 
+            ? new Scope($this) 
+            : new NoScope();
+
+        Runtime::set(Runtime::TEMPLATE_CONTEXT, $newSelf->getObjectId());
+
+        return $tpl->bindTo($isIsolated ? null : $this, null)(
+            $newSelf, 
             $options, 
             $this->type, 
             $this->filepath
@@ -2461,7 +2495,7 @@ final class View implements LazyObjectInterface
             $this->headers['Content-Type'] ??= 'application/json';
 
             try {
-                return (string) $this->toJson($contents);
+                return (string) $this->toJsonEncode($contents);
             } catch (Throwable $e) {
                 unset($this->headers['Content-Type']);
 
@@ -2598,7 +2632,9 @@ final class View implements LazyObjectInterface
     
         Runtime::cleanOutputBuffers('all');
 
-        $isNoContent = ($status === 204 || strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD');
+        $isNoContent = ($status === 204 
+            || strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD');
+
         $this->headers['X-System-Default-Headers'] = true;
 
         if(!$returnable && ($isNoContent || empty($contents))){
@@ -2722,12 +2758,17 @@ final class View implements LazyObjectInterface
     private function resolve(string $template): void 
     {
         $this->pathname = $this->getTemplatePath();
+
         $extension = self::getTemplateEngine()[1];
-        $filepath = $this->pathname . $template . $extension;
+        $filepath = $this->pathname 
+            . $template 
+            . $extension;
 
         if (Runtime::isProduction() && !is_file($filepath)) {
             $template = '4xx';
-            $filepath = $this->pathname . $template . $extension;
+            $filepath = $this->pathname 
+                . $template 
+                . $extension;
         }
 
         $this->filepath = $filepath;
@@ -2853,9 +2894,10 @@ final class View implements LazyObjectInterface
 
         if ($this->expiration instanceof DateTimeInterface) {
             $tz = Env::get('app.timezone') ?: null;
+
             return $this->expiration < new DateTimeImmutable(
                 'now', 
-                new DateTimeZone($tz)
+                ($tz === null) ? null : new DateTimeZone($tz)
             );
         }
 
@@ -2872,11 +2914,11 @@ final class View implements LazyObjectInterface
      * 
      * @codeCoverageIgnore
      */
-    public final function __log(string $property) 
+    public final function __log(string $property): null
     {
         [$file, $line] = Tracer::trace(2);
 
-        Logger::critical(sprintf(
+        Logger::tryLog('critical', sprintf(
             'Access to undefined property $%s. In view: %s%s.',
             $property, 
             ($file !== null) ? $file : '',
@@ -2949,7 +2991,8 @@ final class View implements LazyObjectInterface
             $status ??= 500;
 
             $isViewNotFound = ($error instanceof ViewNotFoundException);
-            $status = $isViewNotFound ? 404 : (($status === 200) ? 500 : $status);
+            $status = $isViewNotFound 
+                ? 404 : (($status === 200) ? 500 : $status);
 
             $template = match(true){
                 $isViewNotFound => Boot::resolveErrorTemplate('view.error.php', 'system'),
@@ -3041,7 +3084,7 @@ final class View implements LazyObjectInterface
         if (self::$config->templateIsolation && array_key_exists('self', $options)) {
             self::__throw(
                 new RuntimeException(
-                    'The template option key "self" is reserved. 
+                    'The template option name: "self" is reserved. 
                     Enable variable prefixing to use it.'
                 ), 
                 5
@@ -3061,9 +3104,7 @@ final class View implements LazyObjectInterface
     {
         if ($key === '') {
             self::__throw(
-                new RuntimeException(
-                    'Template option key cannot be an empty string.'
-                ), 
+                new RuntimeException('Template option name cannot be an empty string.'), 
                 5
             );
         }
@@ -3071,9 +3112,10 @@ final class View implements LazyObjectInterface
         if (array_key_exists($key, self::$exports)) {
             self::__throw(
                 new RuntimeException(sprintf(
-                   'Duplicate template option key "%s". Already defined in object exports. ' . 
+                   'Duplicate template option name: "%s". %s%s',
+                   $key,
+                   'Already defined in object exports. ', 
                    'Use a unique name or a prefix.',
-                    $key
                 )), 
                 5
             );
@@ -3082,8 +3124,10 @@ final class View implements LazyObjectInterface
         if (!preg_match('/^[\p{L}_][\p{L}\p{N}_]*$/u', $key)) {
             self::__throw(
                 new RuntimeException(sprintf(
-                    'Invalid template option key "%s". Must start with a Unicode letter or underscore and contain only Unicode letters, digits, or underscores.',
-                    $key
+                    'Invalid template option name: "%s". %s%s',
+                    $key,
+                    'Must start with a Unicode letter or underscore and contain only ', 
+                    'Unicode letters, digits, or underscores.',
                 )),
                 5
             );
@@ -3150,7 +3194,10 @@ final class View implements LazyObjectInterface
         $prefix = self::$config->variablePrefixing ? '_' : '';
 
         foreach (self::RESERVED_OPTIONS['plain'] as $name => $_) {
-            if (array_key_exists($name, $options) || array_key_exists($prefix . $name, $options)) {
+            if (
+                array_key_exists($name, $options) 
+                || array_key_exists($prefix . $name, $options)
+            ) {
                 self::__throw(new RuntimeException(sprintf(
                     'Immutable option "%s" is read-only and cannot be modified.',
                     $name
@@ -3190,7 +3237,7 @@ final class View implements LazyObjectInterface
         $this->module ??= self::resolveModule($this->controller);
 
         $path = Runtime::isHmvc()
-            ? '/app/Modules/' . ($this->module !== '' ? $this->module . '/' : '') . 'Views/'
+            ? '/app/Modules/' . ($this->module !== '' ? "{$this->module}/" : '') . 'Views/'
             : self::$folder . '/';
 
         return Luminova::root($path . $this->subfolder);
@@ -3206,7 +3253,10 @@ final class View implements LazyObjectInterface
      *
      * @throws RuntimeException If an unsupported engine is specified.
      */
-    private static function getTemplateEngineInstance(string $engine, string $filepath): Smarty|Twig
+    private static function getTemplateEngineInstance(
+        string $engine, 
+        string $filepath
+    ): Smarty|Twig
     {
         return match ($engine) {
             'twig' => Twig::getInstance(self::$config, Luminova::appRoot(), $filepath, [
@@ -3225,7 +3275,8 @@ final class View implements LazyObjectInterface
                 'escape_html'       => true,
             ]),
             default => throw new RuntimeException(sprintf(
-                "Template engine '%s' is not supported. Use 'default' (PHP), 'twig' or 'smarty'.",
+                "Template engine '%s' is not supported. 
+                Use 'default' (PHP), 'twig' or 'smarty'.",
                 $engine
             )),
         };
